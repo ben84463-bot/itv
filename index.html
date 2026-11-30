@@ -334,7 +334,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.9.10', BUILT='2026-11-26';
+const VERSION='v0.9.11', BUILT='2026-11-26';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -361,9 +361,25 @@ function jsonp(url){return new Promise((res,rej)=>{const cb='cb_'+uid();const s=
  function cleanup(){clearTimeout(t);delete window[cb];s.remove()}
  window[cb]=d=>{cleanup();res(d)};s.onerror=()=>{cleanup();rej(new Error('連線失敗'))};
  s.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(s)})}
-async function companyGet(path){const url=DB.settings.companyApi.replace(/\/$/,'')+path;
- try{const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
- catch(e){if(proxyUrl()){try{return await pxJson(url,{viaProxy:true})}catch(e2){}}return await jsonp(url)}}
+/* ---------- 公司資料查詢：快取＋同時連線上限＋重試（加速） ---------- */
+const CC_TTL=3*864e5,CC_MEM=new Map(),CC_INFL=new Map();let CC_DB=null,CC_HIT=0,CC_NET=0;
+function ccDb(){if(CC_DB)return CC_DB;CC_DB=new Promise(res=>{try{const r=indexedDB.open('itv-cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});return CC_DB}
+async function ccGet(k){const m=CC_MEM.get(k);if(m&&Date.now()-m.t<CC_TTL)return m.v;const db=await ccDb();if(!db)return undefined;
+ return new Promise(res=>{try{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>{const x=q.result;if(x&&Date.now()-x.t<CC_TTL){CC_MEM.set(k,x);res(x.v)}else res(undefined)};q.onerror=()=>res(undefined)}catch(e){res(undefined)}})}
+async function ccSet(k,v){const x={t:Date.now(),v};CC_MEM.set(k,x);const db=await ccDb();if(!db)return;try{db.transaction('kv','readwrite').objectStore('kv').put(x,k)}catch(e){}}
+async function ccClear(){CC_MEM.clear();const db=await ccDb();if(db)try{db.transaction('kv','readwrite').objectStore('kv').clear()}catch(e){}}
+const NET_MAX=6;let NET_N=0;const NET_Q=[];
+async function netSlot(fn){if(NET_N>=NET_MAX)await new Promise(r=>NET_Q.push(r));NET_N++;try{return await fn()}finally{NET_N--;const nx=NET_Q.shift();if(nx)nx()}}
+async function companyFetch(url){for(let a=0;a<3;a++){try{const r=await fetch(url);if(r.status===429||r.status>=500){await sleep(1200*(a+1));continue}if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+  catch(e){if(a<2&&/Failed to fetch|NetworkError|network/i.test(e.message)){await sleep(800*(a+1));continue}
+   if(proxyUrl()){try{return await pxJson(url,{viaProxy:true})}catch(e2){}}return await jsonp(url)}}
+ throw new Error('公司資料 API 流量受限，請稍後再試')}
+async function companyGet(path,opt={}){const url=DB.settings.companyApi.replace(/\/$/,'')+path;
+ if(!opt.fresh){const hit=await ccGet(url);if(hit!==undefined){CC_HIT++;return hit}}
+ if(CC_INFL.has(url))return CC_INFL.get(url);
+ const job=netSlot(()=>companyFetch(url)).then(v=>{CC_NET++;if(v&&(v.data!==undefined||Array.isArray(v)))ccSet(url,v);return v}).finally(()=>CC_INFL.delete(url));
+ CC_INFL.set(url,job);return job}
+async function pool(items,n,fn){let i=0,done=0;const run=async()=>{while(i<items.length){const k=i++;try{await fn(items[k],k)}catch(e){}done++}};await Promise.all(Array.from({length:Math.min(n,items.length)},run))}
 async function pccGet(path){const url=DB.settings.pccApi.replace(/\/$/,'')+path;const h={};
  if(DB.settings.token)h.Authorization='Bearer '+DB.settings.token;
  let r;try{r=await fetch(url,{headers:h})}catch(e){if(proxyUrl())return await pxJson(url,{viaProxy:true});throw e}if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
@@ -497,7 +513,7 @@ async function checkCp(i){const c=cur();const p=c.cps[i];p.err='';$('cpStatus').
    period()&&!period().cols.gap.some(x=>x.text.includes(p.q))&&addItem('gap',`${p.q}（${p.role}）：商工登記查無，需確認是否為外國法人、名稱縮寫或自然人`,`附註出處 ${p.ref||'未填'}`)}
   else{p.ban=ban;const r=await companyGet('/show/'+ban);p.reg=summary(r&&r.data);p.at=now();
    p.flags=c.target?compare(tgt(),c.ban,p.reg,ban):[{lv:'info',col:'gap',text:'尚未載入標的公司資料，無法比對重疊'}];
-   try{const pr=await pccGet('/searchbycompanyid?query='+ban);p.pcc=pr.total_records??null}catch(e){p.pcc=null}}}
+   pccGet('/searchbycompanyid?query='+ban).then(pr=>{p.pcc=pr.total_records??null;save()}).catch(()=>{p.pcc=null})}}
  catch(err){p.err='查詢失敗：'+err.message}
  $('cpStatus').textContent='';save();renderCps()}
 $('btnCheckAll').onclick=async e=>{const b=e.target;b.disabled=true;await checkAll(false);b.disabled=false};
@@ -530,13 +546,13 @@ $('btnSettings').onclick=()=>{const s=DB.settings;dialog(`<h2>設定</h2>
  <label>FinMind Token（選填，只存在你這台電腦）<input id="sF" value="${esc(s.fmToken||'')}" type="password" autocomplete="off"></label>
  <label>openfun Token（選填，只存在你這台電腦）<input id="sT" value="${esc(s.token)}" type="password" autocomplete="off"></label>
  <p class="sub">不填 Token 也能用，以你自己的連線匿名查詢，不會用到別人的額度；匿名查詢可能遇到流量限制。Token 只送往標案 API。</p>
- <div class="row"><button id="eOK">儲存</button><button class="ghost" id="eNo">取消</button><button class="ghost" id="eWipe">清除本機全部紀錄</button><button class="ghost" id="eTest">連線檢查</button></div><div id="testOut"></div>`);
+ <div class="row"><button id="eOK">儲存</button><button class="ghost" id="eNo">取消</button><button class="ghost" id="eWipe">清除本機全部紀錄</button><button class="ghost" id="eTest">連線檢查</button><button class="ghost" id="eCache">清除公司資料快取</button></div><p class="sub">商工登記查詢結果會在這台電腦快取 3 天，重複查詢同一家公司不用再連線；若懷疑資料過舊，可清除快取後重新查詢。</p><div id="testOut"></div>`);
  $('eOK').onclick=()=>{s.companyApi=$('sC').value.trim();s.pccApi=$('sP').value.trim();s.token=$('sT').value.trim();s.fmToken=$('sF').value.trim();s.proxy=$('sX').value.trim();s.dataBase=$('sD').value.trim();s.repo=$('sR').value.trim();s.expandPerson=$('sPN').checked;save();closeDlg();if(cur().ticker){delete RPT[cur().ticker];delete MOPSD[cur().ticker];loadRpt();renderMopsAll();if(proxyUrl())loadMopsAll()}};$('eNo').onclick=closeDlg;
- $('sXHow').onclick=proxyGuide;
+ $('sXHow').onclick=proxyGuide;$('eCache').onclick=async()=>{await ccClear();$('testOut').innerHTML='<p class="sub">已清除公司資料快取。</p>'};
  $('eTest').onclick=async()=>{const s2=DB.settings;const keep=s2.proxy;s2.proxy=$('sX').value.trim();const T=[['中繼站',()=>s2.proxy?fetch(s2.proxy.replace(/\/+$/,'')+'/').then(r=>r.text()).then(t=>/itv proxy ok/.test(t)?'正常':'回應異常：'+t.slice(0,60)):Promise.reject(new Error('尚未填寫'))],
   ['觀測站（經中繼站）',()=>pxJson('https://mops.twse.com.tw/mops/api/t05st01',{json:{companyId:'2330',year:String(rocNow()),month:'all',firstDay:'',lastDay:''}}).then(r=>'code '+r.code)],['FinMind（股票清單、財報）',()=>fmGet({dataset:'TaiwanStockInfo'}).then(d=>d.length+' 筆')],
   ['證交所 OpenAPI（上市統編）',()=>fetch('https://openapi.twse.com.tw/v1/opendata/t187ap03_L').then(r=>r.json()).then(d=>d.length+' 筆')],
-  ['櫃買中心 OpenAPI（上櫃統編）',()=>fetch('https://www.tpex.org.tw/openapi/v1/mopsfe_t187ap03_O').then(r=>r.json()).then(d=>d.length+' 筆')],
+  ['櫃買中心 OpenAPI（上櫃統編）',()=>fetch('https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O').then(r=>r.json()).then(d=>d.length+' 筆')],
   ['台灣公司資料 API（商工）',()=>companyGet('/show/22099131').then(d=>d&&d.data?'正常':'無資料')],
   ['政府採購 API（標案）',()=>pccGet('/getinfo').then(()=>'正常')]];
   $('testOut').innerHTML='<p class="sub">檢查中…</p>';let h='';for(const[n,f]of T){try{h+=`<div><span class="flag f-ok">可連線</span>${esc(n)}：${esc(await f())}</div>`}catch(e){h+=`<div><span class="flag f-bad">失敗</span>${esc(n)}：${esc(e.message)}</div>`}$('testOut').innerHTML=h}s2.proxy=keep};
@@ -1010,7 +1026,7 @@ function bindLocalPanel(){const c=cur();const upd=()=>{const[y,q]=$('lpQ').value
 /* ---------- 集團擴展：以董監事（法人）、地址、代表人姓名 ---------- */
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function companyList(path){const r=await companyGet(path);let data=(r&&r.data)||[];const found=r&&r.found||data.length;
- if(found>10){await sleep(300);try{const r2=await companyGet(path+'&page=2');data=data.concat((r2&&r2.data)||[])}catch(e){}}return{data,found}}
+ if(found>10){try{const r2=await companyGet(path+'&page=2');data=data.concat((r2&&r2.data)||[])}catch(e){}}return{data,found}}
 const legalNames=row=>(row['董監事名單']||[]).map(d=>legalOf(d)).filter(Boolean).map(l=>normName(l.name));
 const personNames=row=>[row['代表人姓名'],...(row['董監事名單']||[]).map(d=>d['姓名']),...(row['經理人名單']||[]).map(m=>m['姓名'])].filter(Boolean).map(normName);
 async function expandCp(i){const c=cur();const p=c.cps[i];if(!p||!p.reg||!p.ban)return 0;c.grp=c.grp||{};const before=Object.keys(c.grp).length;
@@ -1019,19 +1035,20 @@ async function expandCp(i){const c=cur();const p=c.cps[i];if(!p||!p.reg||!p.ban)
   if(!g.via.some(v=>v.from===p.ban&&v.type===type&&v.label===label))g.via.push({from:p.ban,type,label})};
  $('cpStatus').textContent='擴展集團：'+(p.reg.name||p.q);
  const me=normName(p.reg.name);
- try{const{data}=await companyList('/fund?q='+encodeURIComponent(p.reg.name));data.filter(r=>legalNames(r).includes(me)).forEach(r=>addG(r,'fund',`${p.reg.name} 擔任其法人董監事`))}catch(e){}
- await sleep(400);
+ const J=[];J.push((async()=>{try{const{data}=await companyList('/fund?q='+encodeURIComponent(p.reg.name));data.filter(r=>legalNames(r).includes(me)).forEach(r=>addG(r,'fund',`${p.reg.name} 擔任其法人董監事`))}catch(e){}})());
  const legals=[...new Set(p.reg.dirs.filter(d=>d.legal&&d.legal.name).map(d=>normName(d.legal.name)))].slice(0,5);
- for(const L of legals){try{const{data,found}=await companyList('/fund?q='+encodeURIComponent(L));if(found<=60)data.filter(r=>legalNames(r).includes(L)).forEach(r=>addG(r,'fund',`同由 ${L} 擔任法人董監事`));else p.fundCrowded=(p.fundCrowded||[]).concat(`${L}（${found} 家）`)}catch(e){}await sleep(400)}
- if(p.reg.addr){const a=bldg(p.reg.addr);try{const{data,found}=await companyList('/search?q='+encodeURIComponent('address:'+a));if(found<=40)data.filter(r=>bldg(r['公司所在地']||'')===a).forEach(r=>addG(r,'addr','同門牌：'+a));else p.addrCrowded=found}catch(e){}await sleep(400)}
+ legals.forEach(L=>J.push((async()=>{try{const{data,found}=await companyList('/fund?q='+encodeURIComponent(L));if(found<=60)data.filter(r=>legalNames(r).includes(L)).forEach(r=>addG(r,'fund',`同由 ${L} 擔任法人董監事`));else p.fundCrowded=(p.fundCrowded||[]).concat(`${L}（${found} 家）`)}catch(e){}})()));
+ if(p.reg.addr){const a=bldg(p.reg.addr);J.push((async()=>{try{const{data,found}=await companyList('/search?q='+encodeURIComponent('address:'+a));if(found<=40)data.filter(r=>bldg(r['公司所在地']||'')===a).forEach(r=>addG(r,'addr','同門牌：'+a));else p.addrCrowded=found}catch(e){}})())}
  if(DB.settings.expandPerson!==false){const names=[...new Set([p.reg.rep,...p.reg.dirs.filter(d=>/董事長/.test(d.title)).map(d=>d.name)].filter(n=>n&&n.length>=2))].slice(0,2);
-  for(const nm of names){try{const{data,found}=await companyList('/name?q='+encodeURIComponent(nm));if(found<=15)data.filter(r=>personNames(r).includes(nm)).forEach(r=>addG(r,'pname',`同名代表人／董事長 ${nm}（未確認同一人）`));else p.nameCrowded=(p.nameCrowded||[]).concat(`${nm}（${found} 家，同名過多略過）`)}catch(e){}await sleep(400)}}
- scoreGroups();p.expanded=now();save();return Object.keys(c.grp).length-before}
+  names.forEach(nm=>J.push((async()=>{try{const{data,found}=await companyList('/name?q='+encodeURIComponent(nm));if(found<=15)data.filter(r=>personNames(r).includes(nm)).forEach(r=>addG(r,'pname',`同名代表人／董事長 ${nm}（未確認同一人）`));else p.nameCrowded=(p.nameCrowded||[]).concat(`${nm}（${found} 家，同名過多略過）`)}catch(e){}})()))}
+ await Promise.all(J);scoreGroups();p.expanded=now();save();return Object.keys(c.grp).length-before}
 function tgt(){const c=cur();const t=c.target;if(!t)return t;const extra=((c.hold&&c.hold.holders)||[]).filter(h=>h.holder_ban).map(h=>({title:'官方申報'+(h.seat||'大股東'),name:'',legal:{id:h.holder_ban,name:h.holder}}));return extra.length?{...t,dirs:t.dirs.concat(extra)}:t}
 function scoreGroups(){const c=cur();Object.values(c.grp||{}).forEach(g=>{g.flags=c.target?compare(tgt(),c.ban,g.reg,g.ban).filter(f=>f.lv!=='bad'&&!/設立未滿|僅查到財政部/.test(f.text)):[];
  g.score=g.flags.reduce((s,f)=>s+(f.col==='fact'?3:2),0)})}
-async function checkAll(onlyNew){const c=cur();for(let i=0;i<c.cps.length;i++){if(onlyNew&&(c.cps[i].reg||c.cps[i].err))continue;if(AUTO)setStatus(`核對交易對手的商工登記… ${i+1}／${c.cps.length}`);await checkCp(i);await sleep(900)}}
-async function expandAll(){const c=cur();for(let i=0;i<c.cps.length;i++){if(c.cps[i].reg&&!c.cps[i].expanded){if(AUTO)setStatus(`以董監事、地址擴展集團企業… ${i+1}／${c.cps.length}（${c.cps[i].name}）`);await expandCp(i)}}$('cpStatus').textContent='';renderCps()}
+async function checkAll(onlyNew){const c=cur();const idx=c.cps.map((p,i)=>i).filter(i=>!(onlyNew&&(c.cps[i].reg||c.cps[i].err)));let d=0;
+ await pool(idx,6,async i=>{await checkCp(i);d++;if(AUTO)setStatus(`核對交易對手的商工登記… ${d}／${idx.length}`)});save()}
+async function expandAll(){const c=cur();const idx=c.cps.map((p,i)=>i).filter(i=>c.cps[i].reg&&!c.cps[i].expanded);let d=0;
+ await pool(idx,4,async i=>{await expandCp(i);d++;if(AUTO)setStatus(`以董監事、地址擴展集團企業… ${d}／${idx.length}`)});$('cpStatus').textContent='';renderCps()}
 
 /* 法人董監事／法人大股東的商工登記（用來找出代表人、董監事同名的集團關係） */
 let LREG_BUSY=false;
@@ -1041,11 +1058,11 @@ function legalTargets(c){const m=new Map();const put=(ban,name)=>{ban=String(ban
  ofReg(c.target);c.cps.forEach(p=>ofReg(p.reg));return m}
 async function loadLegalRegs(max=40){const c=cur();if(!c||LREG_BUSY)return 0;c.lreg=c.lreg||{};LREG_BUSY=true;let n=0;
  try{const todo=[...legalTargets(c)].filter(([k])=>!c.lreg[k]).slice(0,max);
-  for(let i=0;i<todo.length;i++){const [k,o]=todo[i];if(AUTO)setStatus(`查詢法人董監事／大股東的商工登記… ${i+1}／${todo.length}（${o.name||o.ban}）`);
-   try{const ban=o.ban||await resolveBan(o.name);if(!ban){c.lreg[k]={err:'查無臺灣登記（外國法人、名稱不符或已解散）',at:now()};continue}
+  let dn=0;await pool(todo,6,async([k,o])=>{dn++;if(AUTO)setStatus(`查詢法人董監事／大股東的商工登記… ${dn}／${todo.length}`);
+   try{const ban=o.ban||await resolveBan(o.name);if(!ban){c.lreg[k]={err:'查無臺灣登記（外國法人、名稱不符或已解散）',at:now()};return}
     const r=await companyGet('/show/'+ban);const sm=summary(r&&r.data);c.lreg[k]=sm?{...sm,ban,at:now()}:{err:'查無登記資料',at:now()};n++}
-   catch(e){c.lreg[k]={err:'查詢失敗：'+e.message,at:now(),retry:true}}}
-  Object.keys(c.lreg).forEach(k=>{if(c.lreg[k].retry)delete c.lreg[k].retry})}
+   catch(e){c.lreg[k]={err:'查詢失敗：'+e.message,at:now(),retry:true}}});
+  Object.keys(c.lreg).forEach(k=>{if(c.lreg[k].retry)delete c.lreg[k]})}
  finally{LREG_BUSY=false}if(n)save();return n}
 /* 由標的公司本身、法人董監事／法人大股東出發擴展集團 */
 async function expandTarget(){const c=cur();if(!c||!c.target||!/^\d{8}$/.test(c.ban||''))return 0;c.grp=c.grp||{};const before=Object.keys(c.grp).length;const LR=c.lreg||{};
@@ -1055,21 +1072,19 @@ async function expandTarget(){const c=cur();if(!c||!c.target||!/^\d{8}$/.test(c.
   if(!g.via.some(v=>v.from===from&&v.type===type&&v.label===label))g.via.push({from,type,label})};
  const legals=[];[...legalTargets(c)].forEach(([k,o])=>{const r=LR[k];const ban=o.ban||(r&&r.ban)||'';const name=normName((r&&r.name)||o.name||'');if(ban)skip.add(ban);if(name)legals.push({ban,name,reg:r&&!r.err?r:null})});
  const seeds=[{ban:c.ban,name:normName(c.target.name)},...legals.slice(0,12)];
- for(let i=0;i<seeds.length;i++){const sd=seeds[i];if(!sd.name)continue;if(AUTO)setStatus(`由標的公司與法人董監事擴展集團… ${i+1}／${seeds.length}（${sd.name}）`);
-  try{const{data,found}=await companyList('/fund?q='+encodeURIComponent(sd.name));if(found<=60)data.filter(r=>legalNames(r).includes(sd.name)).forEach(r=>addG(r,sd.ban||c.ban,'fund',`${sd.name} 擔任其法人董監事`));else (c.tCrowded=c.tCrowded||[]).push(`${sd.name}（${found} 家）`)}catch(e){}
-  await sleep(400)}
- if(c.target.addr){const a=bldg(c.target.addr);try{const{data,found}=await companyList('/search?q='+encodeURIComponent('address:'+a));if(found<=40)data.filter(r=>bldg(r['公司所在地']||'')===a).forEach(r=>addG(r,c.ban,'addr','與標的公司同門牌：'+a))}catch(e){}await sleep(400)}
+ let d1=0;const J1=pool(seeds.filter(x=>x.name),5,async sd=>{d1++;if(AUTO)setStatus(`由標的公司與法人董監事擴展集團… ${d1}／${seeds.length}`);
+  try{const{data,found}=await companyList('/fund?q='+encodeURIComponent(sd.name));if(found<=60)data.filter(r=>legalNames(r).includes(sd.name)).forEach(r=>addG(r,sd.ban||c.ban,'fund',`${sd.name} 擔任其法人董監事`));else (c.tCrowded=c.tCrowded||[]).push(`${sd.name}（${found} 家）`)}catch(e){}});
+ if(c.target.addr){const a=bldg(c.target.addr);try{const{data,found}=await companyList('/search?q='+encodeURIComponent('address:'+a));if(found<=40)data.filter(r=>bldg(r['公司所在地']||'')===a).forEach(r=>addG(r,c.ban,'addr','與標的公司同門牌：'+a))}catch(e){}}
  if(DB.settings.expandPerson!==false){const nm=new Map();const putN=(n,from)=>{if(n&&n.length>=2&&!nm.has(n))nm.set(n,from)};
   putN(c.target.rep,c.ban);c.target.dirs.filter(d=>/董事長/.test(d.title)).forEach(d=>putN(d.name,c.ban));c.target.dirs.filter(d=>d.legal&&d.name).forEach(d=>putN(d.name,c.ban));
   legals.forEach(l=>{if(l.reg)putN(l.reg.rep,l.ban||c.ban)});
   const names=[...nm].slice(0,8);
-  for(let i=0;i<names.length;i++){const [n,from]=names[i];if(AUTO)setStatus(`以董事長／代表人姓名搜尋其他法人… ${i+1}／${names.length}（${n}）`);
-   try{const{data,found}=await companyList('/name?q='+encodeURIComponent(n));if(found<=15)data.filter(r=>personNames(r).includes(n)).forEach(r=>addG(r,from,'pname',`同名代表人／董事 ${n}（未確認同一人）`));else (c.tCrowded=c.tCrowded||[]).push(`${n}（${found} 家，同名過多略過）`)}catch(e){}
-   await sleep(400)}}
- scoreGroups();c.tExpanded=now();save();return Object.keys(c.grp).length-before}
-async function runAuto(){if(AUTO)return;AUTO=true;busy(true);try{setStatus('核對交易對手的商工登記…');await checkAll(true);if(!cur().hold)await loadHold();await loadLegalRegs();if(!cur().tExpanded)await expandTarget();setStatus('以董監事、地址擴展集團企業…');await expandAll();setStatus('');
+  let d2=0;await pool(names,5,async([n,from])=>{d2++;if(AUTO)setStatus(`以董事長／代表人姓名搜尋其他法人… ${d2}／${names.length}`);
+   try{const{data,found}=await companyList('/name?q='+encodeURIComponent(n));if(found<=15)data.filter(r=>personNames(r).includes(n)).forEach(r=>addG(r,from,'pname',`同名代表人／董事 ${n}（未確認同一人）`));else (c.tCrowded=c.tCrowded||[]).push(`${n}（${found} 家，同名過多略過）`)}catch(e){}})}
+ await J1;scoreGroups();c.tExpanded=now();save();return Object.keys(c.grp).length-before}
+async function runAuto(){if(AUTO)return;AUTO=true;busy(true);const T0=Date.now(),H0=CC_HIT,N0=CC_NET;try{setStatus('核對交易對手的商工登記…');await checkAll(true);if(!cur().hold)await loadHold();await loadLegalRegs();if(!cur().tExpanded)await expandTarget();setStatus('以董監事、地址擴展集團企業…');await expandAll();setStatus('');
  const g=Object.values(cur().grp||{});const hot=g.filter(x=>x.score>0).length;
- setStatus(`完成：交易對手 ${cur().cps.length} 家，擴展出集團企業 ${g.length} 家，其中 ${hot} 家與標的公司有登記重疊。`+(dataGaps().length?'　⚠ 資料不完整，請看「總覽」上方警語。':''));
+ setStatus(`完成：交易對手 ${cur().cps.length} 家，擴展出集團企業 ${g.length} 家，其中 ${hot} 家與標的公司有登記重疊。`+`（費時 ${Math.round((Date.now()-T0)/1000)} 秒，連線 ${CC_NET-N0} 次、快取 ${CC_HIT-H0} 次）`+(dataGaps().length?'　⚠ 資料不完整，請看「總覽」上方警語。':''));
  ensureSnap(false);renderSnap();scheduleOv()}finally{AUTO=false;GPEND=true;busy(false)}}
 $('btnExpandAll').onclick=async e=>{if(AUTO)return;e.target.disabled=true;AUTO=true;busy(true);setStatus('以董監事、地址擴展集團企業…');try{const c0=cur();c0.cps.forEach(p=>delete p.expanded);delete c0.tExpanded;await loadLegalRegs();await expandTarget();await expandAll()}finally{AUTO=false;setStatus('');GPEND=true;busy(false);e.target.disabled=false}};
 
