@@ -253,11 +253,12 @@ main section.step+section.step{border-top:1px solid var(--line)}
       <label class="chk"><input type="checkbox" id="gFocus">只顯示留意路徑</label>
       <label class="chk"><input type="checkbox" id="gAll">顯示全部董監事</label>
       <label class="chk"><input type="checkbox" id="gBiz" checked>顯示業務關係線索</label>
-      <label class="chk">拖曳方式<select id="gDrag" style="min-height:36px"><option value="one">只移動單一節點</option><option value="nbr">連同相連節點</option><option value="group">同群組一起移動</option></select></label>
+      <label class="chk">拖曳方式<select id="gDrag" style="min-height:36px"><option value="group">同群組一起移動</option><option value="nbr">連同相連節點</option><option value="one">只移動單一節點</option></select></label>
       <label class="chk">節點大小<input type="range" id="gScale" min="0.5" max="2.5" step="0.05" value="1" style="width:110px"></label>
       <label class="chk" title="把密集的節點推開">節點間距<input type="range" id="gSpread" min="0.6" max="4" step="0.1" value="1" style="width:110px"></label>
       <label class="chk">文字大小<input type="range" id="gFont" min="0.7" max="2" step="0.05" value="1" style="width:110px"></label>
       <span class="gsel"><button class="ghost sm" id="gSelAll">全部選取</button><button class="ghost sm" id="gDelSel" disabled>刪除選取</button><button class="ghost sm" id="gDelAll">全部刪除</button><button class="ghost sm" id="gRestore" style="display:none">還原已刪除</button><span class="sub" id="gSelInfo"></span></span>
+      <button class="sm" id="gSpreadOut" title="加大間距、解除固定並重新排列">一鍵拉開</button>
       <button class="ghost sm" id="gRelayout">重新排列</button>
       <button class="ghost sm" id="gResetSize">大小與框框全部重設</button>
       <button class="ghost sm" id="gPng">下載 PNG</button>
@@ -269,7 +270,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
       <div>
         <div class="gbox" id="gbox"><svg id="gsvg"></svg><div class="tip" id="gtip"></div><div class="gzoom"><button id="gzIn" title="放大" aria-label="放大">＋</button><button id="gzOut" title="縮小" aria-label="縮小">－</button><button class="txt" id="gzFit" title="整張圖放進畫面">符合<br>畫面</button><button class="txt" id="gzFs" title="全螢幕檢視（Esc 離開）">全螢幕</button></div><div class="gbusy" id="gBusy"><div class="spin"></div><div id="gBusyTxt">查詢中…</div><div class="sub">資料跑完後才會畫出關係圖，期間畫面不會跳動。</div></div>
           <div class="gtool" id="gTool"><span>已選：<b id="gToolName"></b> <span id="gToolPct"></span></span><button class="sm" id="gToolMinus" aria-label="縮小節點">－</button><button class="sm" id="gToolPlus" aria-label="放大節點">＋</button><button class="ghost sm" id="gToolReset">原尺寸</button><button class="sm" id="gToolDel" style="background:#c62828;border-color:#c62828;color:#fff">刪除節點</button></div></div>
-        <div class="sub" style="margin-top:4px">調整方式：<b>拖曳節點</b>依「拖曳方式」決定同群組或相連節點一起移動；<b>點選節點</b>後拖曳右下角藍色小圓可直接拉大縮小，或用 ＋／－、Shift＋滾輪；<b>點黃框邊線</b>選取整個群組，用 ＋／－ 一起放大縮小；拖曳黃框四角可調整框的大小，拖曳框內空白處整群移動，雙擊黃框恢復自動大小。<b>刪除</b>：點選節點後按「刪除節點」或鍵盤 Delete；Ctrl／Shift＋點選可多選；「全部選取」「全部刪除」在上方工具列。刪除只是不畫在圖上，交易對手資料不受影響，可按「還原已刪除」找回。</div>
+        <div class="sub" style="margin-top:4px">調整方式：<b>拖曳節點</b>依「拖曳方式」決定同群組或相連節點一起移動；<b>點選節點</b>後拖曳右下角藍色小圓可直接拉大縮小，或用 ＋／－、Shift＋滾輪；<b>點黃框邊線</b>選取整個群組，用 ＋／－ 一起放大縮小；拖曳黃框四角可調整框的大小，拖曳框內空白處整群移動，雙擊黃框恢復自動大小。<b>集團</b>：同一疑似集團的節點外圈同色、框線同色；預設拖曳任一成員整群一起移動，按住 Alt 拖曳可單獨拉一個。圖太擠按「一鍵拉開」。<b>刪除</b>：點選節點後按「刪除節點」或鍵盤 Delete；Ctrl／Shift＋點選可多選；「全部選取」「全部刪除」在上方工具列。刪除只是不畫在圖上，交易對手資料不受影響，可按「還原已刪除」找回。</div>
         <div class="legend">
           <span><i style="background:#141414"></i>標的公司</span><span><i style="background:#c62828"></i>高度留意</span><span><i style="background:#f2c200"></i>待確認</span>
           <span><i style="background:#9a9a94"></i>未見重疊</span><span><i style="background:#fff;border:2px dashed #9a9a94"></i>商工查無</span>
@@ -333,7 +334,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.9.9', BUILT='2026-11-26';
+const VERSION='v0.9.10', BUILT='2026-11-26';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -1279,11 +1280,11 @@ function nodeColor(n){if(n.kind==='target')return GC.ink;if(n.kind==='unknown')r
  if(n.kind==='cp')return GC[levelOf(n.score)];if(n.kind==='grp')return n.score>=3?GC.hi:n.score>0?GC.mid:'#d9c3a0';if(n.kind==='biz')return'#eef3ff';if(n.kind==='legal')return n.warn==='hi'?GC.hi:'#5d5d58';
  return n.warn?GC.mid:'#c9c9c4'}
 function scheduleGraph(){if(AUTO){GPEND=true;return}clearTimeout(gTimer);gTimer=setTimeout(renderGraph,60)}
-function gp(){const c=cur();c.gp=c.gp||{};const g=c.gp;g.ns=g.ns||{};g.box=g.box||{};g.scale=g.scale||1;g.font=g.font||1;g.hide=g.hide||[];g.spread=g.spread||1;g.drag=g.drag||'one';return g}
+function gp(){const c=cur();c.gp=c.gp||{};const g=c.gp;g.ns=g.ns||{};g.box=g.box||{};g.scale=g.scale||1;g.font=g.font||1;g.hide=g.hide||[];g.spread=g.spread||1;g.drag2=g.drag2||'group';return g}
 function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML='<p class="sub">關係圖元件（d3）載入失敗，請確認網路可連到 cdnjs.cloudflare.com。</p>';return}
  const full=buildGraph();renderWatch(full);const svg=d3.select(svgEl);svg.selectAll('*').remove();if(SIM)SIM.stop();$('gTool').style.display='none';
  if(!full){svg.append('text').attr('x',20).attr('y',30).attr('fill','#5d5d58').text('載入標的公司並加入交易對手後，關係圖會出現在這裡。');return}
- const P=gp();$('gScale').value=P.scale;$('gFont').value=P.font;$('gSpread').value=P.spread;$('gDrag').value=P.drag;const SP=P.spread;
+ const P=gp();$('gScale').value=P.scale;$('gFont').value=P.font;$('gSpread').value=P.spread;$('gDrag').value=P.drag2;const SP=P.spread;
  const showAll=$('gAll').checked,focus=$('gFocus').checked;
  let keep=new Set(full.nodes.filter(n=>(n.kind!=='person'||n.shared||n.rp||showAll)&&(n.kind!=='legal'||n.cos.length>=2||n.hold||n.inGroup||showAll)).map(n=>n.id));
  if(focus){const risky=new Set(full.nodes.filter(n=>((n.kind==='cp'||n.kind==='grp')&&n.score>0)||n.kind==='unknown'||n.warn||n.rp||n.hold).map(n=>n.id));risky.add(full.tid);
@@ -1306,10 +1307,13 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
  GZ={svg,zoom,nodes,W0,H0,R};if(F>1)svg.call(zoom.transform,d3.zoomIdentity.translate(W0/2,H0/2).scale(1/F).translate(-W/2,-H/2));
  /* ---- group boxes (resizable) ---- */
  const groups=full.groups.map(g=>({ids:g.filter(id=>byId.has(id)),byName:g.byName})).filter(g=>g.ids.length>=2).map(g=>({ids:g.ids,byName:g.byName,key:[...g.ids].sort().join('|')}));
- groups.forEach(g=>{g.o=P.box[g.key]=P.box[g.key]||{l:0,t:0,r:0,b:0}});
+ const GPAL=['#d4a000','#8e24aa','#00897b','#e65100','#1e5bb8','#c2185b','#558b2f'];
+ groups.sort((a,b)=>b.ids.length-a.ids.length).forEach((g,i)=>{g.o=P.box[g.key]=P.box[g.key]||{l:0,t:0,r:0,b:0};g.color=GPAL[i%GPAL.length];g.name='集團 '+String.fromCharCode(65+i)});
+ const sidOf=x=>x&&x.id!==undefined?x.id:x;const ADJ=new Map();links.forEach(l=>{const a=sidOf(l.source),b=sidOf(l.target);if(!ADJ.has(a))ADJ.set(a,[]);if(!ADJ.has(b))ADJ.set(b,[]);ADJ.get(a).push(b);ADJ.get(b).push(a)});
+ const memberOf=new Map();groups.forEach((g,i)=>g.ids.forEach(id=>{if(!memberOf.has(id))memberOf.set(id,g)}));
  const box=boxG.selectAll('g.box').data(groups).join('g').attr('class','box');
- box.append('rect').attr('class','frame').attr('rx',14).attr('fill','#ffe600').attr('fill-opacity',.16).attr('stroke','#c9a800').attr('stroke-width',1.5).attr('stroke-dasharray','5 3').style('cursor','move').style('pointer-events','stroke').attr('stroke-width',6).attr('stroke-opacity',.55);
- box.append('text').attr('class','btitle').attr('font-size',12).attr('fill','#7a6200').style('cursor','move').text(g=>'✥ 拖這裡移動整群｜'+g.byName?'疑似同集團（含董監事／代表人同名，未確認為同一人）':'疑似同集團（登記事實）');
+ box.append('rect').attr('class','frame').attr('rx',14).attr('fill',g=>g.color).attr('fill-opacity',.07).attr('stroke',g=>g.color).attr('stroke-width',1.5).attr('stroke-dasharray','5 3').style('cursor','move').style('pointer-events','stroke').attr('stroke-width',6).attr('stroke-opacity',.55);
+ box.append('text').attr('class','btitle').attr('font-size',13).attr('font-weight',700).attr('fill',g=>g.color).attr('paint-order','stroke').attr('stroke','#fff').attr('stroke-width',3).style('cursor','move').text(g=>`✥ 疑似同集團 ${g.name.slice(-1)}：${g.ids.length} 家｜${g.byName?'含董監事／代表人同名（未確認為同一人）':'登記事實'}｜點此看名單`);
  const corners=['nw','ne','sw','se'];
  box.selectAll('rect.h').data(g=>corners.map(k=>({g,k}))).join('rect').attr('class','h').attr('width',14).attr('height',14).attr('rx',3)
   .attr('fill','#fff').attr('stroke','#9a7b00').attr('stroke-width',1.5).style('cursor',d=>d.k==='nw'||d.k==='se'?'nwse-resize':'nesw-resize');
@@ -1335,13 +1339,14 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
  ng.each(function(n){const g=d3.select(this);
   if(n.kind==='legal')g.append('path').attr('class','shape').attr('fill',nodeColor(n)).attr('stroke','#fff').attr('stroke-width',1.5);
   else g.append('circle').attr('class','shape').attr('fill',nodeColor(n)).attr('stroke',n.kind==='biz'?GC.blue:n.kind==='unknown'?GC.lo:n.kind==='person'&&n.warn?'#9a7b00':'#fff').attr('stroke-width',n.kind==='unknown'?2:1.5).attr('stroke-dasharray',n.kind==='biz'?'1 2':n.kind==='unknown'||(n.kind==='person'&&n.warn)?'3 2':null);
+  {const gg=memberOf.get(n.id);if(gg)g.append('circle').attr('class','gring').attr('fill','none').attr('stroke',gg.color).attr('stroke-width',4).attr('stroke-opacity',.75)}
   if(n.kind==='cp'&&n.score>=3)g.append('circle').attr('class','ring').attr('fill','none').attr('stroke',GC.hi).attr('stroke-width',2);
   g.append('circle').attr('class','selring').attr('fill','none').attr('stroke',GC.blue).attr('stroke-width',2.5).attr('stroke-dasharray','4 3').attr('display','none');
   g.append('text').attr('class','lab').text(n.label.length>14?n.label.slice(0,13)+'…':n.label).attr('text-anchor','middle').attr('font-weight',n.kind==='target'||n.score>=3?700:400).attr('fill','#141414').attr('paint-order','stroke').attr('stroke','#fff').attr('stroke-width',3);
   if(n.kind==='person'&&n.warn)g.append('text').attr('class','tag').text('同名').attr('text-anchor','middle').attr('fill','#7a6200')});
  const applySizes=()=>{ng.each(function(n){const g=d3.select(this),r=R(n);
   g.select('circle.shape').attr('r',r);g.select('path.shape').attr('d',d3.symbol(d3.symbolDiamond,r*r*2.6)());
-  g.select('circle.ring').attr('r',r+5);g.select('circle.selring').attr('r',r+(n.kind==='cp'&&n.score>=3?10:6));
+  g.select('circle.ring').attr('r',r+5);g.select('circle.gring').attr('r',r+3.5);g.select('circle.selring').attr('r',r+(n.kind==='cp'&&n.score>=3?10:6));
   g.select('text.lab').attr('y',r+FS(n)+2).attr('font-size',FS(n));g.select('text.tag').attr('y',-r-4).attr('font-size',10*P.font)});
   ll.attr('font-size',11*P.font);
   if(SIM){SIM.force('collide',d3.forceCollide(n=>R(n)+18));SIM.alpha(.25).restart()}drawBoxes()};
@@ -1353,9 +1358,9 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
  let sel=null;
  let selG=null;
  const MS=new Set();
- const grpMembers=g=>{const set=new Set(g.ids);nodes.forEach(n=>{if(n.kind==='person'||n.kind==='biz'){const ls=links.filter(l=>l.source.id===n.id||l.target.id===n.id);if(ls.length&&ls.every(l=>set.has(l.source.id===n.id?l.target.id:l.source.id)))set.add(n.id)}});return[...set].map(id=>byId.get(id)).filter(Boolean)};
+ const grpMembers=g=>{if(g._mem)return g._mem;const set=new Set(g.ids);nodes.forEach(n=>{if(n.kind==='person'||n.kind==='biz'){const a=ADJ.get(n.id)||[];if(a.length&&a.every(x=>set.has(x)))set.add(n.id)}});return g._mem=[...set].map(id=>byId.get(id)).filter(Boolean)};
  const applySel=()=>{const s=sel?nb(sel):null;
-  box.select('rect.frame').attr('stroke',g=>g===selG?GC.blue:'#c9a800').attr('stroke-width',g=>g===selG?3:1.5);
+  box.select('rect.frame').attr('stroke',g=>g===selG?GC.blue:g.color).attr('stroke-width',g=>g===selG?8:6);
   ng.selectAll('circle.rh').remove();
   if(sel){const n=byId.get(sel);const g=ng.filter(x=>x.id===sel);const r=R(n),o=r*0.71+5;
    g.append('circle').attr('class','rh').attr('r',7).attr('cx',o).attr('cy',o).attr('fill','#fff').attr('stroke',GC.blue).attr('stroke-width',2).style('cursor','nwse-resize')
@@ -1367,6 +1372,14 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
   const gd=$('gDetail');if(sel&&byId.get(sel)){const n=byId.get(sel);gd.innerHTML=detailHtml(n,links,byId);gd.style.display='block';
    gd.querySelectorAll('[data-gd]').forEach(b=>b.onclick=async()=>{const a=b.dataset.gd;if(a==='close'){sel=null;MS.clear();applySel();return}
     b.disabled=true;b.textContent='查詢中…';if(a==='chk'){await checkCp(n.cp)}else{await fetchNodeReg(n)}GKEEP=n.id;renderGraph()})}
+  else if(selG){const ms=grpMembers(selG).filter(n=>n.kind!=='person'&&n.kind!=='biz');const ps=grpMembers(selG).filter(n=>n.kind==='person');
+   const why=new Set();links.forEach(l=>{if(selG.ids.includes(l.source.id)&&selG.ids.includes(l.target.id))why.add(LINK_LBL[l.type]||l.type)});
+   gd.innerHTML=`<button class="ghost sm x" data-gd="close">關閉</button><div class="sub">疑似同集團</div><h4 style="color:${selG.color}">${esc(selG.name)}（${ms.length} 家）</h4>
+    <div class="sub">歸類依據：${esc([...why].join('、')||'—')}${selG.byName?'；含董監事／代表人同名，同名不等於同一人，需以身分資料確認。':''}</div>
+    <table>${ms.map(n=>`<tr><td><a href="#" data-gn="${esc(n.id)}">${esc(n.label)}</a></td><td class="sub">${esc(KIND_LBL[n.kind]||'')}</td></tr>`).join('')}</table>
+    ${ps.length?`<div class="sub">只連到本群的自然人：${ps.map(n=>esc(n.label)).join('、')}</div>`:''}`;gd.style.display='block';
+   gd.querySelector('[data-gd=close]').onclick=()=>{selG=null;applySel()};
+   gd.querySelectorAll('[data-gn]').forEach(a=>a.onclick=ev=>{ev.preventDefault();selG=null;sel=a.dataset.gn;MS.clear();MS.add(sel);applySel()})}
   else{gd.style.display='none';gd.innerHTML=''}
   const tool=$('gTool');if(sel){const n=byId.get(sel);$('gToolName').textContent=n.label;$('gToolPct').textContent=Math.round((P.ns[sel]||1)*100)+'%';tool.style.display='flex'}
   else if(selG){const ms=grpMembers(selG);$('gToolName').textContent=`黃框群組（${ms.length} 個節點）`;$('gToolPct').textContent='';tool.style.display='flex'}else tool.style.display='none'};
@@ -1375,12 +1388,12 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
   if(e.ctrlKey||e.metaKey||e.shiftKey){if(sel&&!MS.size)MS.add(sel);MS.has(n.id)?MS.delete(n.id):MS.add(n.id);sel=MS.size===1?[...MS][0]:null}
   else{sel=sel===n.id?null:n.id;MS.clear();if(sel)MS.add(sel)}applySel()});
  svg.on('click',()=>{sel=null;selG=null;MS.clear();applySel()});
- box.select('rect.frame').on('click',(e,g)=>{e.stopPropagation();sel=null;selG=selG===g?null:g;applySel()});
+ box.selectAll('rect.frame,text.btitle').on('click',(e,g)=>{e.stopPropagation();sel=null;selG=selG===g?null:g;applySel()});
  const resizeGroup=f=>{grpMembers(selG).forEach(n=>{P.ns[n.id]=Math.max(.3,Math.min(6,(P.ns[n.id]||1)*f));if(Math.abs(P.ns[n.id]-1)<.02)delete P.ns[n.id]});save();applySizes();applySel()};
  ng.on('wheel',(e,n)=>{if(!e.shiftKey)return;e.preventDefault();e.stopPropagation();resizeNode(n.id,e.deltaY<0?1.1:1/1.1)});
  $('gToolMinus').onclick=()=>{if(sel)resizeNode(sel,1/1.2);else if(selG)resizeGroup(1/1.2)};$('gToolPlus').onclick=()=>{if(sel)resizeNode(sel,1.2);else if(selG)resizeGroup(1.2)};
  $('gToolReset').onclick=()=>{if(sel){delete P.ns[sel]}else if(selG){grpMembers(selG).forEach(n=>delete P.ns[n.id])}save();applySizes();applySel()};
- $('gDrag').onchange=()=>{gp().drag=$('gDrag').value;save()};
+ $('gDrag').onchange=()=>{gp().drag2=$('gDrag').value;save()};
 $('gScale').oninput=()=>{P.scale=+$('gScale').value;applySizes()};$('gScale').onchange=save;
  $('gFont').oninput=()=>{P.font=+$('gFont').value;applySizes()};$('gFont').onchange=save;
  const hideIds=ids=>{ids=ids.filter(id=>id!==full.tid);if(!ids.length)return;P.hide=[...new Set([...P.hide,...ids])];MS.clear();sel=null;save();renderGraph()};
@@ -1391,16 +1404,22 @@ $('gScale').oninput=()=>{P.scale=+$('gScale').value;applySizes()};$('gScale').on
  $('gRestore').onclick=()=>{P.hide=[];save();renderGraph()};
  if(GKEEP&&byId.has(GKEEP)){sel=GKEEP;MS.clear();MS.add(sel);setTimeout(applySel,0)}GKEEP=null;
  GDATA={focus:id=>{sel=byId.has(id)?id:null;MS.clear();if(sel)MS.add(sel);applySel()},del:()=>{const ids=MS.size?[...MS]:sel?[sel]:[];hideIds(ids)}};
- const dragSet=n=>{const m=$('gDrag').value;if(m==='group'){const g=groups.find(g=>g.ids.includes(n.id));if(g)return grpMembers(g)}if(m==='nbr')return[...nb(n.id)].map(id=>byId.get(id)).filter(Boolean);return[n]};
- ng.call(d3.drag().on('start',(e,n)=>{if(!e.active)SIM.alphaTarget(.2).restart();n._set=dragSet(n);n._set.forEach(m=>{m.fx=m.x;m.fy=m.y})}).on('drag',(e,n)=>{n._set.forEach(m=>{m.fx+=e.dx;m.fy+=e.dy})}).on('end',(e,n)=>{if(!e.active)SIM.alphaTarget(0)}));
+ const dragSet=(n,e)=>{const m=e&&e.sourceEvent&&e.sourceEvent.altKey?'one':$('gDrag').value;if(m==='group'){const g=memberOf.get(n.id)||groups.find(g=>grpMembers(g).includes(n));if(g)return grpMembers(g)}if(m==='nbr')return[...nb(n.id)].map(id=>byId.get(id)).filter(Boolean);return[n]};
+ ng.call(d3.drag().on('start',(e,n)=>{if(!e.active)SIM.alphaTarget(.2).restart();n._set=dragSet(n,e);n._set.forEach(m=>{m.fx=m.x;m.fy=m.y})}).on('drag',(e,n)=>{n._set.forEach(m=>{m.fx+=e.dx;m.fy+=e.dy})}).on('end',(e,n)=>{if(!e.active)SIM.alphaTarget(0)}));
  $('gDrag').value=P.drag||'group';$('gDrag').onchange=()=>{P.drag=$('gDrag').value;save()};
  SIM=d3.forceSimulation(nodes).force('link',d3.forceLink(links).id(n=>n.id).distance(l=>SP*K*(l.type==='tx'?230:l.type==='addr'?120:l.type==='legal'?110:l.type==='fund'||l.type==='addr2'||l.type==='pname'?95:l.type==='rp'?140:l.type==='hold'?120:l.type==='biz'?190:80)).strength(l=>l.type==='tx'?.5:.35))
   .force('charge',d3.forceManyBody().strength(n=>SP*K*(n.kind==='person'?-140:-650))).force('collide',d3.forceCollide(n=>R(n)+18)).force('x',d3.forceX(W/2).strength(.05)).force('y',d3.forceY(H/2).strength(.05)).force('center',d3.forceCenter(W/2,H/2))
+  .force('cluster',a=>{groups.forEach(g=>{const ms=grpMembers(g);if(ms.length<2)return;let cx=0,cy=0;ms.forEach(n=>{cx+=n.x;cy+=n.y});cx/=ms.length;cy/=ms.length;
+    ms.forEach(n=>{n.vx+=(cx-n.x)*a*.06;n.vy+=(cy-n.y)*a*.06});
+    let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ms.forEach(n=>{x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x);y1=Math.max(y1,n.y)});const pad=40;x0-=pad;y0-=pad;x1+=pad;y1+=pad;
+    const mset=new Set(ms);nodes.forEach(n=>{if(mset.has(n)||n.fx!=null||n.x<x0||n.x>x1||n.y<y0||n.y>y1)return;const dl=n.x-x0,dr=x1-n.x,dt=n.y-y0,db=y1-n.y,m=Math.min(dl,dr,dt,db),k=a*.5;
+     if(m===dl)n.vx-=dl*k+1;else if(m===dr)n.vx+=dr*k+1;else if(m===dt)n.vy-=dt*k+1;else n.vy+=db*k+1})})})
   .on('tick',()=>{nodes.forEach(n=>{const m=R(n)+30;if(n.fx==null){n.x=Math.max(m,Math.min(W-m,n.x));n.y=Math.max(m,Math.min(H-m-14,n.y))}});
    ln.attr('x1',l=>l.source.x).attr('y1',l=>l.source.y).attr('x2',l=>l.target.x).attr('y2',l=>l.target.y);
    ll.attr('x',l=>(l.source.x+l.target.x)/2).attr('y',l=>(l.source.y+l.target.y)/2-4);ng.attr('transform',n=>`translate(${n.x},${n.y})`);drawBoxes()});
  applySizes();
  SIM.on('end.fit',()=>{if(!GZ.fitted){GZ.fitted=true;gFit(400)}});setTimeout(()=>{if(GZ&&!GZ.fitted){GZ.fitted=true;gFit(400)}},3500);
+ $('gSpreadOut').onclick=()=>{P.spread=Math.min(4,Math.max(2.2,+(P.spread*1.5).toFixed(1)));P.box={};save();renderGraph()};
  $('gSpread').onchange=()=>{P.spread=+$('gSpread').value;save();nodes.forEach(n=>{if(n.id!==full.tid){n.fx=null;n.fy=null}});renderGraph()};
  if(t)setTimeout(()=>{t.fx=null;t.fy=null},2500)}
 function gFit(ms=300){if(!GZ||!GZ.nodes.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;GZ.nodes.forEach(n=>{const r=GZ.R(n)+40;x0=Math.min(x0,n.x-r);y0=Math.min(y0,n.y-r);x1=Math.max(x1,n.x+r);y1=Math.max(y1,n.y+r)});
