@@ -25,7 +25,7 @@ UA = 'Mozilla/5.0 (compatible; itv-rpt-crawler/1.0; +public research, 4s interva
 INTERVAL = float(os.environ.get('MOPS_INTERVAL', '8'))
 KEEP_Q = int(os.environ.get('KEEP_QUARTERS', '12'))
 FULL_DETAIL_Q = 4   # 最近 4 季保留完整表格；更早的季別只留關係人名單，控制資料量
-PARSER_VERSION = 5
+PARSER_VERSION = 6
 DEBUG_HTML = os.environ.get('DEBUG_HTML', '') in ('1', 'true', 'True')
 DEBUG_DIR = os.path.join(ROOT, 'data', 'debug')
 
@@ -398,8 +398,10 @@ def section_rp(soup):
                 continue
             if any(r[:1] == ['短期員工福利'] for r in it['rows']):
                 sec['kmp'] = [r for r in it['rows'] if r != ['主要管理階層薪酬']] if it['title'] == '主要管理階層薪酬' else it['rows']
-            elif it['title'] == '背書保證' and all(len(c) > 60 or c == '背書保證' for r in it['rows'] for c in r):
-                continue   # 只有法定說明文字（七種關係），非實際交易
+            elif it['title'] == '背書保證':
+                rest = [r for r in it['rows'] if not all(len(c) > 60 or c == '背書保證' for c in r)]
+                if rest:      # 去掉法定說明文字（七種關係）後仍有內容才保留
+                    sec['items'].append({'title': '背書保證', 'rows': rest})
             else:
                 sec['items'].append(it)
         label = ''
