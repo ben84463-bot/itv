@@ -560,8 +560,10 @@ def dump_debug(code, k, rid, html):
 
 def _save(code, path, old, quarters, missing, known):
     quarters = list(quarters)
+    # 舊資料中這次沒有重抓到的季別一律保留（含舊版解析的結果），避免被觀測站擋下時把已有資料清空；
+    # 舊版解析的季別不在 have 之內，下次抓取會重新下載並用新版取代。
     for x in old.get('quarters', []):
-        if not any(q['year'] == x['year'] and q['quarter'] == x['quarter'] for q in quarters) and x.get('parser') == PARSER_VERSION:
+        if not any(q['year'] == x['year'] and q['quarter'] == x['quarter'] for q in quarters):
             quarters.append(x)
     quarters.sort(key=lambda x: (x['year'], x['quarter']), reverse=True)
     quarters = quarters[:KEEP_Q]
