@@ -84,8 +84,13 @@ details{margin:8px 0}summary{cursor:pointer;min-height:32px}
 .dab{display:inline-block;margin:3px 0 0;padding:1px 7px;border-radius:10px;background:#f3e5f5;color:#6a1b9a;border:1px solid #ab47bc;font-size:12px;font-weight:700}.dab.z{background:#6a1b9a;color:#fff}
 tr.da-row td{background:#fbf3fd}tr.da-row td:first-child{box-shadow:inset 5px 0 0 #8e24aa}
 .w.da{border-left-color:#8e24aa;background:#fbf3fd}
+.fintip{position:absolute;z-index:950;display:none;background:#222;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;box-shadow:0 4px 14px rgba(0,0,0,.3)}.fintip hr{border:0;border-top:1px solid #555;margin:6px 0}
+td.redc,td.ylwc{cursor:help}td .wi{font-size:11px;margin-right:3px}
 .tg{display:inline-block;padding:0 6px;border-radius:8px;font-size:12px;font-weight:700;color:#fff;background:#e0a800}.tg.hi{background:#c62828}
 td.redc{background:#fdd!important;color:#b71c1c;font-weight:700;box-shadow:inset 0 0 0 2px #e57373}td.ylwc{background:#fff4cc!important;font-weight:700;box-shadow:inset 0 0 0 2px #e0b100}
+.disc{margin:6px 16px 0;padding:7px 12px;border:1px solid #e0b100;border-left:5px solid #c62828;background:#fff8e1;border-radius:6px;font-size:13px;line-height:1.6}
+.disc a{margin-left:6px}.discs{font-size:12px;color:#7a4b00;background:#fff8e1;border:1px dashed #e0b100;border-radius:6px;padding:5px 9px;margin:6px 0}
+@media print{.disc{display:block!important;margin:0 0 8px}}
 .gbox.fs{position:fixed;inset:0;z-index:900;height:auto;border-radius:0;border:0}
 .gzoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
 .gzoom button{width:40px;height:40px;padding:0;font-size:18px;border-radius:8px;background:#fff;color:#141414;font-weight:600;border:1px solid #bdbdb6;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer}
@@ -187,6 +192,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
   </div>
   <div class="sub" id="stkNote"></div>
 </header>
+<div class="disc" id="discBar"><b>⚠ 使用提醒</b>：結果只是公開資料的自動比對，<b>不能當成判斷依據</b>；同名不等於同一人、同址不等於同一集團、財報落差不等於掏空。所有發現請自行回原始資料查證。<a href="#" id="discMore">完整說明</a></div>
 
 <div class="wrap">
 <aside>
@@ -210,7 +216,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
   </nav>
 
   <section class="step" id="sOv" data-tab="ov">
-    <div id="gapOv"></div><div id="ovBox"></div>
+    <div id="gapOv"></div><div id="ovBox"></div><div class="discs">⚠ 總覽的警示與數字都是自動比對結果，不能當成判斷依據；請點進各頁查看出處，並回原始資料查證。</div>
   </section>
 
   <section class="step" id="s1" data-tab="ov">
@@ -312,6 +318,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
   <section class="step" id="s4" data-tab="rec">
     <h2>四欄紀錄</h2>
+    <div class="discs">⚠ 「已確認事實」只放你已回原始資料（觀測站、商工登記、監察院政治獻金平台等）親自查證過的內容；系統自動比對的結果請先放在「尚缺證據」或「合理解釋」，查證後再移動。</div>
     <div class="row">
       <label>本次審查<select id="pSel"></select></label>
       <button class="ghost" id="btnNewPeriod">＋新增一期</button>
@@ -340,7 +347,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.10.2', BUILT='2026-12-01';
+const VERSION='v0.10.4', BUILT='2026-12-01';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -549,6 +556,13 @@ function renderAll(){scheduleOv();if(!DB.current||!DB.cases[DB.current]){const i
 function dialog(html){$('dlgBody').innerHTML=html;$('dlg').classList.add('on')}
 function closeDlg(){$('dlg').classList.remove('on')}
 $('dlg').onclick=e=>{if(e.target.id==='dlg')closeDlg()};
+
+const DISC_FULL='本工具只會自動彙整、比對公開資料（公開資訊觀測站、商工登記、政治獻金等），資料可能有錯漏、延遲或同名誤配。畫面上的所有標示（同名、同址、疑似同集團、集中捐獻、財報警訊、留意清單等）都只是比對結果與查核線索，不代表有違法或不當情事，不能當成投資、行政調查、懲處或任何判斷的依據。使用人必須自行回到原始資料來源查證清楚。';
+const DISC_S='以上只是自動比對結果，不能當成判斷依據，請自行查證原始資料。';
+function discBox(t){return`<div class="discs">⚠ ${esc(t||DISC_S)}</div>`}
+function showDisc(first){dialog(`<h2>使用前請先閱讀</h2><div class="msg warn" style="line-height:1.8">${esc(DISC_FULL)}</div>
+ <ul style="line-height:1.8;padding-left:20px"><li><b>同名</b>：董監事、政治獻金捐贈者只比對姓名（捐贈者另有身分證前 3 碼），同名不等於同一人。</li><li><b>同址、疑似同集團</b>：只是登記資料相同或相連，不代表實際控制或關係人。</li><li><b>財報警訊</b>：依數字落差自動判定，產業特性、會計政策、併購都可能造成正常落差。</li><li><b>資料時點</b>：各來源更新時間不同，畫面上會標示抓取或資料日期。</li><li><b>寫入四欄紀錄前</b>：請回到觀測站、商工登記、監察院政治獻金平台等原始資料確認。</li></ul>
+ <div class="row"><button id="discOk">我了解，結果僅供查核參考</button></div>`);$('discOk').onclick=()=>{try{localStorage.setItem('itv.discAck','1')}catch(e){}closeDlg()}}
 function msg(html,kind=''){dialog(`<div class="msg ${kind}">${html}</div><button id="eNo">關閉</button>`);$('eNo').onclick=closeDlg}
 
 /* ---------- actions ---------- */
@@ -576,7 +590,7 @@ $('pSel').onchange=()=>{cur().pid=$('pSel').value;save();renderChecks();renderCo
 $('btnNewPeriod').onclick=()=>{const y=new Date();const q=Math.floor(y.getMonth()/3)+1;
  dialog(`<h2>新增一期</h2><label>名稱<input id="pL" value="${y.getFullYear()-1911}Q${q} 持有期間驗證"></label><p class="sub">上一期的「下一季驗證指標」會自動帶入；同時存下目前資料的快照，並與上一期比較變化。建議先重新選一次股票、讓資料更新到最新後再新增。</p><div class="row"><button id="eOK">建立</button><button class="ghost" id="eNo">取消</button></div>`);
  $('eOK').onclick=()=>{addPeriod($('pL').value||'未命名');save();closeDlg();renderAll()};$('eNo').onclick=closeDlg};
-function toMd(){const c=cur();const p=period();const prev=c.periods[c.periods.indexOf(p)-1];let s=`# ${c.ticker} ${c.name}｜${p.label}\n\n統編：${c.ban}　建立：${p.created}　工具：${VERSION}\n\n`;
+function toMd(){const c=cur();const p=period();const prev=c.periods[c.periods.indexOf(p)-1];let s=`# ${c.ticker} ${c.name}｜${p.label}\n\n統編：${c.ban}　建立：${p.created}　工具：${VERSION}\n\n> ⚠ ${DISC_FULL}\n\n`;
  if(prev&&prev.cols.next.length){s+=`## 上一期指標驗證\n`;prev.cols.next.forEach(it=>{const k=p.checks[it.id]||{};s+=`- [${k.status||'待查'}] ${it.text}${k.note?'——'+k.note:''}\n`});s+='\n'}
  {const prv=[...c.periods.slice(0,c.periods.indexOf(p))].reverse().find(x=>x.snap);if(prv&&p.snap){const df=diffSnap(prv.snap,p.snap);s+=`## 與「${prv.label}」比較的變化\n`;s+=df.length?df.map(d=>`- [${d.cat}] ${d.text}`).join('\n')+'\n\n':'（無變化）\n\n'}}
  COLS.forEach(C=>{s+=`## ${C.t}\n`;if(!p.cols[C.k].length)s+='（空白）\n';p.cols[C.k].forEach(it=>s+=`- ${it.text}${it.src?`（出處：${it.src}）`:''}\n`);s+='\n'});
@@ -737,32 +751,30 @@ function computeFin(f){const IS=pivot(f.is),BS=pivot(f.bs),CF=pivot(f.cf);
   const last4=dates.slice(0,4);const ocf=last4.map(d=>out.rows.ocf.vals[d]),ni=last4.map(d=>out.rows.ni.vals[d]);
   if(ocf.every(Boolean)&&ni.every(Boolean)){const so=ocf.reduce((a,b)=>a+b.v,0),sn=ni.reduce((a,b)=>a+b.v,0);if(sn>0&&so<sn*.5)out.flags.push(`近四季營業現金流合計 ${fmtN(so)}，不到稅後淨利合計 ${fmtN(sn)} 的一半`)}
   const negQ=dates.slice(0,4).filter(d=>out.rows.ocf.vals[d]&&out.rows.ocf.vals[d].v<0).length;if(negQ>=2)out.flags.push(`近四季有 ${negQ} 季營業現金流為負`)}
- // ---- 可能掏空／舞弊的財報警訊（自動比對，非結論）----
+ // ---- 可能掏空／舞弊的財報警訊（自動比對，非結論）：表格中每一季都檢查 ----
  out.red=[];const V=(k,d)=>{const x=out.rows[k]&&out.rows[k].vals[d];return x?x.v:null};const lyOf=d=>{const[y,m,dd]=d.split('-');return`${+y-1}-${m}-${dd}`};
- const BSv=(k,d)=>{if(dates.includes(d))return V(k,d);const t=MET.find(x=>x[0]===k);const v=BS[d]?findVal(BS[d],t[3],t[4],t[5]):null;return v?v.v:null};
+ const BSv=(k,d)=>{if(!d)return null;if(dates.includes(d))return V(k,d);const t=MET.find(x=>x[0]===k);const v=BS[d]?findVal(BS[d],t[3],t[4],t[5]):null;return v?v.v:null};
+ const allQ=Object.keys(BS).concat(Object.keys(IS)).filter((x,i,a)=>a.indexOf(x)===i).sort().reverse();const prevQ=d=>allQ[allQ.indexOf(d)+1]||null;
  const R4=(k,i0)=>{const ds=dates.slice(i0,i0+4);if(ds.length<4)return null;const v=ds.map(d=>V(k,d));return v.every(x=>x!=null)?v.reduce((a,b)=>a+b,0):null};
- const add=(lv,title,text,cells)=>out.red.push({lv,title,text,cells});
- if(d0){const eq=V('eq',d0),ta=V('ta',d0),ly=lyOf(d0);
-  // 1 獲利與現金流背離
-  const n4=R4('ni',0),o4=R4('ocf',0);if(n4!=null&&o4!=null&&n4>0&&o4<0)add('hi','獲利與現金流背離',`近四季稅後淨利合計 ${fmtN(n4)}，但營業現金流合計 ${fmtN(o4)}：帳上賺錢、實際收不到現金`,dates.slice(0,4).flatMap(d=>[['ni',d],['ocf',d]]));
-  const n12=dates.slice(0,12).map(d=>V('ni',d)),o12=dates.slice(0,12).map(d=>V('ocf',d));if(n12.length>=8&&n12.every(x=>x!=null)&&o12.every(x=>x!=null)){const sn=n12.reduce((a,b)=>a+b,0),so=o12.reduce((a,b)=>a+b,0);if(sn>0&&so<sn*.3)add('hi','長期獲利未轉為現金',`近 ${n12.length} 季稅後淨利合計 ${fmtN(sn)}，營業現金流合計只有 ${fmtN(so)}（不到三成）`,dates.slice(0,12).map(d=>['ocf',d]))}
-  // 2 應收／其他應收／關係人應收暴增
-  [['arrp','應收關係人款項'],['orec','其他應收款'],['prep','預付款項']].forEach(([k,lab])=>{const a=V(k,d0),b=BSv(k,ly);if(a==null||!eq)return;const r=a/eq*100;
-   if(b!=null&&b>0){const g=(a/b-1)*100;if(g>=50&&r>=5)add(g>=100&&r>=10?'hi':'mid',`${lab}暴增`,`${qLabel(d0)} ${lab} ${fmtN(a)}，一年增加 ${g.toFixed(0)}%，占權益 ${r.toFixed(1)}%：資金可能以應收、預付名義流出`,[[k,d0]])}
-   else if(r>=10)add('mid',`${lab}偏高`,`${qLabel(d0)} ${lab} ${fmtN(a)}，占權益 ${r.toFixed(1)}%`,[[k,d0]])});
-  {const ry=yoy('rev',d0),ay=yoy('ar',d0),inc=(V('ar',d0)||0)-(BSv('ar',ly)||0);if(ry!=null&&ay!=null&&ay-ry>50&&eq&&inc>=eq*.02)add('hi','應收成長遠高於營收',`${qLabel(d0)} 應收帳款年增 ${ay.toFixed(0)}%，營收年增 ${ry.toFixed(0)}%（差距逾 50 個百分點）：可能虛增營收或收款異常`,[['ar',d0],['revyoy',d0]])}
-  {const iy=yoy('inv',d0),ry=yoy('rev',d0),inc=(V('inv',d0)||0)-(BSv('inv',ly)||0);if(iy!=null&&ry!=null&&iy-ry>50&&eq&&inc>=eq*.03)add('mid','存貨成長遠高於營收',`${qLabel(d0)} 存貨年增 ${iy.toFixed(0)}%，營收年增 ${ry.toFixed(0)}%`,[['inv',d0],['revyoy',d0]])}
-  // 3 存貸雙高
-  {const c0=V('cash',d0),b0=V('borr',d0),c1=BSv('cash',ly),b1=BSv('borr',ly);if(ta&&c0!=null&&b0!=null&&c0/ta>=.15&&b0/ta>=.2&&b1!=null&&b0>b1*1.2)add('mid','存貸雙高',`${qLabel(d0)} 現金 ${fmtN(c0)}（占資產 ${(c0/ta*100).toFixed(0)}%），借款 ${fmtN(b0)}（占資產 ${(b0/ta*100).toFixed(0)}%）且一年增加 ${((b0/b1-1)*100).toFixed(0)}%：帳上有錢卻持續舉債，需確認現金是否受限或真實`,[['cash',d0],['borr',d0]])}
-  // 4 業外占比
-  {const p4=R4('pti',0),x4=R4('nonop',0);if(p4!=null&&x4!=null&&p4>0&&x4/p4>=.5)add('mid','獲利主要來自業外',`近四季營業外收支 ${fmtN(x4)}，占稅前淨利 ${(x4/p4*100).toFixed(0)}%：本業獲利不足，需看業外來源（處分資產、評價利益、關係人交易）`,dates.slice(0,4).map(d=>['nonop',d]))}
-  // 5 投資活動大額流出、權益法投資暴增
-  {const i4=R4('icf',0);if(i4!=null&&eq&&i4<0&&-i4/eq>=.3)add('mid','投資活動大額流出',`近四季投資活動淨流出 ${fmtN(-i4)}，占權益 ${(-i4/eq*100).toFixed(0)}%：需確認投資對象是否為關係人、價格是否合理`,dates.slice(0,4).map(d=>['icf',d]))}
-  {const a=V('eqinv',d0),b=BSv('eqinv',ly);if(a!=null&&b!=null&&b>0&&eq&&(a-b)/eq>=.1)add('mid','權益法投資大增',`${qLabel(d0)} 採用權益法之投資 ${fmtN(a)}，一年增加 ${fmtN(a-b)}（占權益 ${((a-b)/eq*100).toFixed(0)}%）`,[['eqinv',d0]])}
-  // 6 負債比急升、資產膨脹營收未增
-  {const a=V('dr',d0),bt=BSv('tl',ly),ba=BSv('ta',ly);if(a!=null&&bt!=null&&ba)if(a-bt/ba*100>=10)add('mid','負債比一年急升',`${qLabel(d0)} 負債比 ${a.toFixed(1)}%，一年前 ${(bt/ba*100).toFixed(1)}%`,[['dr',d0]])}
-  {const r4=R4('rev',0),r4l=R4('rev',4),ta1=BSv('ta',ly);if(ta&&ta1&&r4!=null&&r4l!=null&&ta/ta1>=1.3&&r4<=r4l)add('mid','資產膨脹但營收未增',`總資產一年成長 ${((ta/ta1-1)*100).toFixed(0)}%，近四季營收卻未成長（${fmtN(r4)}，前四季 ${fmtN(r4l)}）`,[['ta',d0],['rev',d0]])}
- }
+ const yoyAt=(k,d)=>{const a=V(k,d);const src=k==='rev'?IS:BS;const t=MET.find(x=>x[0]===k);const ly=lyOf(d);const b=src[ly]?findVal(src[ly],t[3],t[4],t[5]):null;return a!=null&&b&&b.v?(a/b.v-1)*100:null};
+ const G={};const add=(lv,title,d,text,cells)=>{const g=G[title]=G[title]||{lv,title,hits:[],cells:[]};if(lv==='hi')g.lv='hi';g.hits.push({q:qLabel(d),d,text,lv});cells.forEach(c=>g.cells.push({k:c[0],d:c[1],text:`${qLabel(d)}：${text}`,lv}))};
+ dates.forEach((d,i)=>{const eq=V('eq',d),ta=V('ta',d),ly=lyOf(d),pq=prevQ(d);
+  {const n4=R4('ni',i),o4=R4('ocf',i);if(n4!=null&&o4!=null&&n4>0&&o4<0)add('hi','獲利與現金流背離',d,`截至 ${qLabel(d)} 近四季稅後淨利合計 ${fmtN(n4)}，營業現金流合計 ${fmtN(o4)}：帳上賺錢、實際收不到現金`,[['ocf',d],['ni',d]])}
+  if(i===0){const n12=dates.slice(0,12).map(x=>V('ni',x)),o12=dates.slice(0,12).map(x=>V('ocf',x));if(n12.length>=8&&n12.every(x=>x!=null)&&o12.every(x=>x!=null)){const sn=n12.reduce((a,b)=>a+b,0),so=o12.reduce((a,b)=>a+b,0);if(sn>0&&so<sn*.3)add('hi','長期獲利未轉為現金',d,`近 ${n12.length} 季稅後淨利合計 ${fmtN(sn)}，營業現金流合計只有 ${fmtN(so)}（不到三成）`,dates.slice(0,12).map(x=>['ocf',x]))}}
+  [['arrp','應收關係人款項'],['orec','其他應收款'],['prep','預付款項']].forEach(([k,lab])=>{const a=V(k,d);if(a==null||!eq||eq<=0)return;const r=a/eq*100;const by=BSv(k,ly),bq=BSv(k,pq);
+   const gy=by!=null&&by>0?(a/by-1)*100:null,gq=bq!=null&&bq>0?(a/bq-1)*100:null;const g=Math.max(gy??-1e9,gq??-1e9);
+   if(g>=50&&r>=5){const parts=[];if(gq!=null&&gq>=50)parts.push(`較上季 ${fmtN(bq)} 增加 ${gq.toFixed(0)}%`);if(gy!=null&&gy>=50)parts.push(`較去年同期 ${fmtN(by)} 增加 ${gy.toFixed(0)}%`);
+    add(g>=100&&r>=10?'hi':'mid',`${lab}暴增`,d,`${lab} ${fmtN(a)}，${parts.join('、')}，占權益 ${r.toFixed(1)}%：資金可能以應收、預付名義流出`,[[k,d]])}});
+  {const ry=yoyAt('rev',d),ay=yoyAt('ar',d),inc=(V('ar',d)||0)-(BSv('ar',ly)||0);if(ry!=null&&ay!=null&&ay-ry>50&&eq&&inc>=eq*.02)add('hi','應收成長遠高於營收',d,`應收帳款年增 ${ay.toFixed(0)}%，營收年增 ${ry.toFixed(0)}%（差距逾 50 個百分點）：可能虛增營收或收款異常`,[['ar',d],['revyoy',d]])}
+  {const iy=yoyAt('inv',d),ry=yoyAt('rev',d),inc=(V('inv',d)||0)-(BSv('inv',ly)||0);if(iy!=null&&ry!=null&&iy-ry>50&&eq&&inc>=eq*.03)add('mid','存貨成長遠高於營收',d,`存貨年增 ${iy.toFixed(0)}%，營收年增 ${ry.toFixed(0)}%`,[['inv',d],['revyoy',d]])}
+  {const c0=V('cash',d),b0=V('borr',d),b1=BSv('borr',ly);if(ta&&c0!=null&&b0!=null&&c0/ta>=.15&&b0/ta>=.2&&b1!=null&&b1>0&&b0>b1*1.2)add('mid','存貸雙高',d,`現金 ${fmtN(c0)}（占資產 ${(c0/ta*100).toFixed(0)}%），借款 ${fmtN(b0)}（占資產 ${(b0/ta*100).toFixed(0)}%）且一年增加 ${((b0/b1-1)*100).toFixed(0)}%`,[['cash',d],['borr',d]])}
+  {const p4=R4('pti',i),x4=R4('nonop',i);if(p4!=null&&x4!=null&&p4>0&&x4/p4>=.5)add('mid','獲利主要來自業外',d,`截至 ${qLabel(d)} 近四季營業外收支 ${fmtN(x4)}，占稅前淨利 ${(x4/p4*100).toFixed(0)}%`,[['nonop',d]])}
+  {const i4=R4('icf',i);if(i4!=null&&eq&&eq>0&&i4<0&&-i4/eq>=.3)add('mid','投資活動大額流出',d,`截至 ${qLabel(d)} 近四季投資活動淨流出 ${fmtN(-i4)}，占權益 ${(-i4/eq*100).toFixed(0)}%`,[['icf',d]])}
+  {const a=V('eqinv',d),b=BSv('eqinv',ly);if(a!=null&&b!=null&&b>0&&eq&&eq>0&&(a-b)/eq>=.1)add('mid','權益法投資大增',d,`採用權益法之投資 ${fmtN(a)}，一年增加 ${fmtN(a-b)}（占權益 ${((a-b)/eq*100).toFixed(0)}%）`,[['eqinv',d]])}
+  {const a=V('dr',d),bt=BSv('tl',ly),ba=BSv('ta',ly);if(a!=null&&bt!=null&&ba&&a-bt/ba*100>=10)add('mid','負債比一年急升',d,`負債比 ${a.toFixed(1)}%，一年前 ${(bt/ba*100).toFixed(1)}%`,[['dr',d]])}
+  {const r4=R4('rev',i),r4l=R4('rev',i+4),ta1=BSv('ta',ly);if(ta&&ta1&&r4!=null&&r4l!=null&&ta/ta1>=1.3&&r4<=r4l)add('mid','資產膨脹但營收未增',d,`總資產一年成長 ${((ta/ta1-1)*100).toFixed(0)}%，近四季營收卻未成長`,[['ta',d],['rev',d]])}
+ });
+ out.red=Object.values(G).map(g=>({lv:g.lv,title:g.title,hits:g.hits,cells:g.cells,text:g.hits.length===1?`${g.hits[0].q}：${g.hits[0].text}`:`${g.hits.map(h=>h.q).join('、')} 共 ${g.hits.length} 季觸發；最近一次 ${g.hits[0].q}：${g.hits[0].text}`}));
  out.red.sort((a,b)=>(a.lv==='hi'?0:1)-(b.lv==='hi'?0:1));
  {const has=t=>out.red.some(f=>f.title===t);out.flags=out.flags.filter(f=>!(has('應收成長遠高於營收')&&/應收帳款年增/.test(f))&&!(has('獲利與現金流背離')&&/營業現金流/.test(f)))}
  return out}
@@ -784,13 +796,13 @@ function renderFin(){scheduleOv();const c=cur();const box=$('finBox');const F=c.
  if(F.errs)h+=`<div class="msg err">${F.errs.map(esc).join('<br>')}</div>`;
  if(!ds.length)h+='<p class="sub">查無季報資料。</p>';
  else{
-  const CELL={};(R.red||[]).forEach((f,i)=>f.cells.forEach(([k,d])=>{const key=k+'|'+d;(CELL[key]=CELL[key]||[]).push(f)}));
-  if((R.red||[]).length)h+=`<div class="msg err" style="border-left:5px solid #c62828"><b>⚠ 可能涉及掏空或財報不實的警訊（自動比對，非結論）</b><ul style="margin:4px 0 0;padding-left:20px">${R.red.map((f,i)=>`<li><span class="tg ${f.lv}">${f.lv==='hi'?'高':'中'}</span> <b>${esc(f.title)}</b>：${esc(f.text)} <button class="ghost sm" data-fr="${i}">→尚缺證據</button></li>`).join('')}</ul><div class="sub">表格中紅底儲存格是觸發警訊的數字，滑鼠移上去可看原因。營建業、季節性產業或併購期間可能出現正常的大幅落差，請對照財報附註與重大訊息確認。</div></div>`;
+  const CELL={};(R.red||[]).forEach(f=>f.cells.forEach(c=>{const key=c.k+'|'+c.d;(CELL[key]=CELL[key]||[]).push({title:f.title,text:c.text,lv:c.lv})}));
+  if((R.red||[]).length)h+=`<div class="msg err" style="border-left:5px solid #c62828"><b>⚠ 可能涉及掏空或財報不實的警訊（自動比對，非結論）</b><ul style="margin:4px 0 0;padding-left:20px">${R.red.map((f,i)=>`<li><span class="tg ${f.lv}">${f.lv==='hi'?'高':'中'}</span> <b>${esc(f.title)}</b>：${esc(f.text)} <button class="ghost sm" data-fr="${i}">→尚缺證據</button></li>`).join('')}</ul><div class="sub">每一季都會檢查；表格中紅底（高）、黃底（中）並標 ⚠ 的儲存格是觸發警訊的數字，滑鼠移上去或點一下可看原因（再點一下關閉）。營建業、季節性產業或併購期間可能出現正常的大幅落差，請對照財報附註與重大訊息確認。</div>${discBox('財報警訊只是數字落差的自動比對，不代表公司有掏空或財報不實，不能當成判斷依據；請自行查閱財報附註、重大訊息與會計師意見後再下結論。')}</div>`;
   else h+=`<div class="msg ok"><b>可能掏空的財報警訊：本期未觸發</b><div class="sub">檢查項目：獲利與現金流背離、應收／其他應收／預付暴增、存貸雙高、業外占比、投資流出、負債比急升、資產膨脹營收未增。金額未達權益一定比例的變動不列入（避免小金額的百分比失真）。</div></div>`;
   if(R.flags.length)h+=`<div class="msg warn"><b>財報觀察點（自動比對，非結論）</b><ul style="margin:4px 0 0;padding-left:20px">${R.flags.map((f,i)=>`<li>${esc(f)} <button class="ghost sm" data-ff="${i}">→尚缺證據</button></li>`).join('')}</ul></div>`;
   const order=['rev','revyoy','gp','gm','op','om','nonop','ni','eps','ocf','icf','cash','ar','arrp','orec','prep','inv','eqinv','borr','ta','tl','dr','eq'];
   h+=`<div class="scroll"><table class="fin"><thead><tr><th>科目</th>${ds.map(d=>`<th class="num">${qLabel(d)}</th>`).join('')}</tr></thead><tbody>
-  ${order.map(k=>`<tr><td>${esc(R.rows[k].label)}</td>${ds.map(d=>{const x=R.rows[k].vals[d];const fl=CELL[k+'|'+d];return`<td class="num${fl?(fl.some(f=>f.lv==='hi')?' redc':' ylwc'):''}"${fl?` title="${esc(fl.map(f=>'⚠ '+f.title+'：'+f.text).join('\n'))}"`:x&&x.src?` title="${esc(x.src)}"`:''}>${fmtV(k,x)}</td>`}).join('')}</tr>`).join('')}
+  ${order.map(k=>`<tr><td>${esc(R.rows[k].label)}</td>${ds.map(d=>{const x=R.rows[k].vals[d];const fl=CELL[k+'|'+d];return`<td class="num${fl?(fl.some(f=>f.lv==='hi')?' redc':' ylwc'):''}"${fl?` data-why="${esc(JSON.stringify(fl))}" tabindex="0"`:x&&x.src?` title="${esc(x.src)}"`:''}>${fl?'<span class="wi">⚠</span>':''}${fmtV(k,x)}</td>`}).join('')}</tr>`).join('')}
   </tbody></table></div>
   <div class="row" style="margin-top:6px"><button class="ghost sm" id="finFact">最新一季重點數字 → 已確認事實</button></div>`}
  // monthly revenue
@@ -802,6 +814,11 @@ function renderFin(){scheduleOv();const c=cur();const box=$('finBox');const F=c.
  if(dv.length)h+=`<details><summary>股利分派（${dv.length} 筆）</summary><div class="scroll"><table class="fin"><thead><tr><th>股利所屬</th><th class="num">現金股利（元/股）</th><th class="num">股票股利（元/股）</th><th>除息交易日</th></tr></thead><tbody>${dv.map(r=>`<tr><td>${esc(r.year)}</td><td class="num">${((+r.CashEarningsDistribution||0)+(+r.CashStatutorySurplus||0)).toFixed(2)}</td><td class="num">${((+r.StockEarningsDistribution||0)+(+r.StockStatutorySurplus||0)).toFixed(2)}</td><td>${esc(r.CashExDividendTradingDate||'')}</td></tr>`).join('')}</tbody></table></div></details>`;
  h+=`<details><summary>全部科目原始資料</summary><div class="row"><label>報表<select id="finRaw"><option value="is">綜合損益表</option><option value="bs">資產負債表</option><option value="cf">現金流量表（累計數）</option></select></label></div><div id="finRawBox"></div></details>`;
  box.innerHTML=h;
+ {let tip=$('finTip');if(!tip){tip=document.createElement('div');tip.id='finTip';tip.className='fintip';document.body.appendChild(tip)}
+  const show=(td,e)=>{const fl=JSON.parse(td.dataset.why);tip.innerHTML=fl.map(f=>`<div><b>${f.lv==='hi'?'【高】':'【中】'}${esc(f.title)}</b><br>${esc(f.text)}</div>`).join('<hr>')+'<div class="sub" style="color:#ddd;margin-top:4px">自動比對結果，不能當成判斷依據，請查閱財報附註確認。</div>';tip.style.display='block';
+   const r=td.getBoundingClientRect();const w=Math.min(380,window.innerWidth-20);tip.style.width=w+'px';let x=r.left+window.scrollX;if(x+w>window.scrollX+window.innerWidth-10)x=window.scrollX+window.innerWidth-w-10;tip.style.left=x+'px';tip.style.top=(r.bottom+window.scrollY+6)+'px'};
+  box.querySelectorAll('td[data-why]').forEach(td=>{td.onmouseenter=e=>show(td,e);td.onmouseleave=()=>{if(!td.classList.contains('pin'))tip.style.display='none'};td.onfocus=e=>show(td,e);td.onblur=()=>tip.style.display='none';
+   td.onclick=e=>{box.querySelectorAll('td.pin').forEach(x=>{if(x!==td)x.classList.remove('pin')});td.classList.toggle('pin');if(td.classList.contains('pin'))show(td,e);else tip.style.display='none'}})}
  box.querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{const f=R.red[+b.dataset.fr];addItem('gap',`${f.title}：${f.text}`,`FinMind 財報數據（抓取 ${F.at}），需回觀測站財報附註、重大訊息確認原因與交易對象`);b.disabled=true;b.textContent='已加入'});
  box.querySelectorAll('[data-ff]').forEach(b=>b.onclick=()=>{addItem('gap',R.flags[+b.dataset.ff],`FinMind 財報數據（抓取 ${F.at}），需回觀測站財報附註確認原因`);b.disabled=true;b.textContent='已加入'});
  const ff=$('finFact');if(ff)ff.onclick=()=>{const d=ds[0];const pick=['rev','revyoy','gm','om','ni','eps','ocf'].map(k=>`${R.rows[k].label} ${fmtV(k,R.rows[k].vals[d])}`).join('、');
@@ -1594,7 +1611,7 @@ function detailHtml(n,links,byId){const c=cur(),r=n.reg;let h=`<button class="gh
  const rel=links.filter(l=>l.source.id===n.id||l.target.id===n.id).map(l=>{const o=l.source.id===n.id?l.target:l.source;return`<li>${esc(o.label)}<span class="sub">（${esc(l.label||LINK_LBL[l.type]||l.type)}）</span></li>`});
  if(rel.length)h+=`<details ${rel.length<=8?'open':''}><summary><b>圖上的連線（${rel.length}）</b></summary><ul style="margin:2px 0;padding-left:18px">${rel.join('')}</ul></details>`;
  const ban=n.ban||(r&&r.ban);if(ban)h+=`<div style="margin-top:6px"><a href="https://company.g0v.ronny.tw/id/${encodeURIComponent(ban)}" target="_blank" rel="noopener">開啟 g0v 公司資料頁 ↗</a></div>`;
- return h}
+ h+=discBox();return h}
 async function fetchNodeReg(n){const c=cur();c.lreg=c.lreg||{};const k=n.ban||'n:'+n.label;delete c.lreg[k];
  try{const ban=n.ban||await resolveBan(n.label);if(!ban)c.lreg[k]={err:'查無臺灣登記（外國法人、名稱不符或已解散）',at:now()};
   else{const r=await companyGet('/show/'+ban);const sm=summary(r&&r.data);c.lreg[k]=sm?{...sm,ban,at:now()}:{err:'查無登記資料',at:now()}}}
@@ -1622,7 +1639,7 @@ function tipHtml(n){const r=n.reg;let h=`<b>${esc(n.label)}</b>`;if((n.why||[]).
  if(n.kind==='legal'&&n.cos.length>=2)h+='<br><b>同一法人在多家公司擔任董監事</b>';
  return h}
 function renderWatch(full){const c=cur();const list=c.cps.map((p,i)=>({p,i,s:scoreOf(p)})).sort((a,b)=>b.s-a.s);
- let h='';
+ let h=discBox('留意清單與關係圖都是公開資料的自動比對：同名不等於同一人、同址不等於同一集團、政治獻金同名不代表是同一位捐贈者。不能當成判斷依據，請自行查證。');
  {const da=c.cps.filter(p=>(p.dirAddr||[]).length);if(da.length)h+=`<div class="w hi da" data-n="${esc('c:'+da[0].ban)}"><b>⚠ 交易對手與董監事的其他企業同址／同棟 ${da.length} 家</b><ul>${da.map(p=>`<li><b>${esc(p.reg.name)}</b>：${p.dirAddr.map(d=>`${d.lv} ${esc(d.name)}（${esc(d.via)}）`).join('；')}<br><span class="sub">${esc(p.reg.addr)}</span></li>`).join('')}</ul><div class="sub">同址只是登記事實，需再查是否實際共用辦公處所、人員或資金往來。</div></div>`;
   else if(c.cps.some(p=>p.reg)&&!dirCos(c).size)h+=`<div class="w lo"><b>尚無董監事其他企業資料</b><div class="sub">按「擴展集團」後，才能比對交易對手是否與董監事的其他企業同址。</div></div>`}
  {const DN=c.don;if(DN&&!DN.err){const bz=Object.entries(DN.biz||{}).sort((a,b)=>b[1].total-a[1].total);const cl=DN.clusters||[];
@@ -1647,7 +1664,7 @@ function renderWatch(full){const c=cur();const list=c.cps.map((p,i)=>({p,i,s:sco
 function svgString(){const svg=$('gsvg').cloneNode(true);const W=$('gsvg').clientWidth||800,H=$('gsvg').clientHeight||600;
  svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.querySelectorAll('rect.h,circle.selring').forEach(x=>x.remove());svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('font-family','Noto Sans TC, PingFang TC, Microsoft JhengHei, sans-serif');
  const c=cur();const cap=document.createElementNS('http://www.w3.org/2000/svg','text');cap.setAttribute('x',10);cap.setAttribute('y',H-10);cap.setAttribute('font-size',11);cap.setAttribute('fill','#5d5d58');
- cap.textContent=`${c.ticker} ${c.name}｜商工資料：台灣公司資料 API｜輸出 ${now()}｜${VERSION}｜同名不等於同一人`;svg.appendChild(cap);
+ cap.textContent=`${c.ticker} ${c.name}｜輸出 ${now()}｜${VERSION}｜本圖僅為公開資料自動比對結果，同名不等於同一人，不能作為判斷依據，請自行查證`;svg.appendChild(cap);
  return new XMLSerializer().serializeToString(svg)}
 $('gzIn').onclick=()=>GZ&&GZ.svg.transition().duration(200).call(GZ.zoom.scaleBy,1.4);$('gzOut').onclick=()=>GZ&&GZ.svg.transition().duration(200).call(GZ.zoom.scaleBy,1/1.4);
 $('gzFit').onclick=()=>gFit();$('gzFs').onclick=()=>gFs();document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('gbox').classList.contains('fs'))gFs(false);
@@ -1737,6 +1754,7 @@ let ovTimer=null;function scheduleOv(){clearTimeout(ovTimer);ovTimer=setTimeout(
 
 showTab(TAB);
 renderAll();
+$('discMore').onclick=e=>{e.preventDefault();showDisc()};try{if(localStorage.getItem('itv.discAck')!=='1')setTimeout(()=>showDisc(true),400)}catch(e){}
 }
 </script>
 </body>
