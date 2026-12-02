@@ -309,7 +309,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
         <button id="btnAddCp">加入</button>
       </div>
     </details>
-    <div class="row noprint"><button class="ghost sm" id="btnCheckAll">全部核對</button><button class="ghost sm" id="btnExpandAll">重新擴展集團</button><button class="ghost sm" id="btnCpUndo" style="display:none">↶ 復原刪除</button><span class="sub" id="cpStatus"></span></div>
+    <div class="row noprint"><button class="ghost sm" id="btnCheckAll">全部核對</button><button class="ghost sm" id="btnExpandAll">重新擴展集團</button><button class="ghost sm" id="btnCpUndo" style="display:none">↶ 復原刪除</button><button class="ghost sm" id="btnFuzzyAll" title="把查無登記的交易對手，用「公司」前面的文字重新搜尋">🔎 以簡稱重新比對查無登記者</button><span class="sub" id="cpStatus"></span></div>
     <div class="scroll"><table class="stack" id="cpTable"><thead><tr><th>交易對手</th><th>附註身分／揭露</th><th>商工登記</th><th>與標的的登記重疊</th><th>操作</th></tr></thead><tbody></tbody></table></div>
   </section>
 
@@ -350,7 +350,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.10.12', BUILT='2026-12-02';
+const VERSION='v0.10.13', BUILT='2026-12-02';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -631,8 +631,9 @@ function msg(html,kind=''){dialog(`<div class="msg ${kind}">${html}</div><button
 
 /* ---------- actions ---------- */
 async function resolveBan(q){q=q.trim();if(/^\d{8}$/.test(q))return q;
- const r=await companyGet('/bulksearch?names='+encodeURIComponent(q));const hit=Array.isArray(r)?r[0]:null;
- return hit&&hit.result?String(hit.result):null}
+ const r=await companyGet('/bulksearch?names='+encodeURIComponent(q));const hit=Array.isArray(r)?r[0]:null;if(!hit||!hit.result)return null;
+ const ids=String(hit.result).split(/[;,]/).filter(x=>/^\d{8}$/.test(x));if(ids.length<=1)return ids[0]||null;
+ for(const id of ids){try{const d=await companyGet('/show/'+id);const st=String(d&&d.data&&(d.data['公司狀況']||d.data['現況'])||'');if(/核准設立|營業中/.test(st))return id}catch(e){}}return ids[0]}
 $('btnFindBan').onclick=async e=>{const b=e.target;const n=$('tName').value.trim();if(!n)return msg('請先輸入公司全名。','warn');
  b.disabled=true;try{const rr=await banByName(n);const id=rr&&rr.ban;if(id){$('tBan').value=id;cur().ban=id;cur().name=n;save();renderToc();renderMops()}else msg('查無完全相符的公司名稱。請確認是否為登記全名（含「股份有限公司」）。','warn')}
  catch(err){msg('查詢失敗：'+esc(err.message)+'。可能是網路或內網防火牆擋住 API，或流量受限，請稍後再試。','err')}finally{b.disabled=false}};
@@ -646,10 +647,15 @@ function nameCore(q){return String(q||'').replace(/[（(][^）)]*[）)]/g,'').re
 async function fuzzyBan(q){const raw=String(q||'').trim();const core=nameCore(raw);
  if(!/[一-鿿]/.test(core))return{foreign:true,core};if(core.length<2)return{none:true,core};
  for(const v of [core+'股份有限公司',core+'有限公司']){const b=await resolveBan(v);if(b)return{ban:b,core,how:`以「${core}」補全為「${v}」，完全相符`,cands:[{ban:b,name:v}]}}
- let rows=[];try{const r=await companyList('/search?q='+encodeURIComponent(core));rows=r.data||[]}catch(e){}
+ let rows=[],apiErr=null;const grab=async(path,pages)=>{for(let pg=1;pg<=pages;pg++){const r=await companyGet(path+(pg>1?'&page='+pg:''));const d=(r&&r.data)||[];rows=rows.concat(d);if(d.length<10||(r&&r.found&&rows.length>=r.found))break}};
+ try{await grab('/search?alive_only=1&q='+encodeURIComponent(core),3)}catch(e){apiErr=e}
+ if(!rows.some(r=>String(r['公司名稱']||'').startsWith(core)))try{await grab('/search?q='+encodeURIComponent(core),3)}catch(e){apiErr=apiErr||e}
+ if(apiErr&&!rows.length)return{apiErr:apiErr.message||String(apiErr),core};
  const C=[];const seen=new Set();rows.forEach(r=>{const nm=String(r['公司名稱']||r['商業名稱']||'');const ban=String(r['統一編號']||'');if(!/^\d{8}$/.test(ban)||seen.has(ban)||!nm.startsWith(core))return;seen.add(ban);
-  const st=String(r['公司狀況']||r['現況']||'');let sc=50-(nm.length-core.length);if(/^(股份有限公司|有限公司)$/.test(nm.slice(core.length)))sc+=40;if(/核准設立|營業中/.test(st))sc+=10;if(/解散|廢止|撤銷/.test(st))sc-=15;C.push({ban,name:nm,status:st,sc})});
- C.sort((a,b)=>b.sc-a.sc);if(!C.length)return{none:true,core};
+  const st=String(r['公司狀況']||r['現況']||'');let sc=50-(nm.length-core.length);if(/^(股份有限公司|有限公司)$/.test(nm.slice(core.length)))sc+=40;if(/核准設立|營業中/.test(st))sc+=10;if(/解散|廢止|撤銷/.test(st))sc-=15;C.push({ban,name:nm,status:st,sc,biz:!r['公司名稱']})});
+ {const co=C.filter(x=>!x.biz);if(co.length){C.length=0;co.forEach(x=>C.push(x))}}
+ C.sort((a,b)=>b.sc-a.sc);if(!C.length)return{none:true,core,abroad:/^(廣州|廣東|福建|上海|江蘇|浙江|深圳|北京|天津|東莞|蘇州|廈門|昆山|重慶|武漢|香港|澳門|越南|泰國|美國|日本|菲律賓|印尼|馬來西亞|新加坡|大陸|中國|寧波|青島|成都|南京|杭州)/.test(core)};
+ {const alive=C.filter(x=>/核准設立|營業中/.test(x.status));if(alive.length===1&&C.length>1){alive[0].sc+=30;C.sort((a,b)=>b.sc-a.sc)}}
  if(C.length===1||C[0].sc-C[1].sc>=25)return{ban:C[0].ban,core,how:`以「${core}」搜尋，推定為「${C[0].name}」${C.length>1?`（另有 ${C.length-1} 家名稱相近）`:''}`,cands:C.slice(0,6),guess:true};
  return{core,cands:C.slice(0,8),ambiguous:true}}
 async function checkCp(i){const c=cur();const p=c.cps[i];p.err='';$('cpStatus').textContent='核對中：'+p.q;
@@ -658,6 +664,8 @@ async function checkCp(i){const c=cur();const p=c.cps[i];p.err='';$('cpStatus').
   if(!ban){const fz=await fuzzyBan(p.q);
    if(fz.ban){ban=fz.ban;p.fz={core:fz.core,how:fz.how,guess:!!fz.guess,cands:fz.cands}}
    else if(fz.ambiguous){p.err=`名稱不完整：以「${fz.core}」找到 ${fz.cands.length} 家候選公司，請點選正確的一家`;p.cands=fz.cands;p.reg=null;p.flags=[];$('cpStatus').textContent='';save();renderCps();return}
+   else if(fz.apiErr){p.err=`以「${fz.core}」搜尋時公司資料 API 沒有回應（${fz.apiErr}），稍後會自動重試`;p.fzv=0;p.reg=null;p.flags=[];$('cpStatus').textContent='';save();renderCps();return}
+   else if(fz.abroad){p.err=`以「${fz.core}」查無臺灣登記；名稱以地名開頭，可能是境外（如大陸）公司`;p.foreign=true;p.reg=null;p.flags=[];$('cpStatus').textContent='';save();renderCps();return}
    else if(fz.foreign){p.err='外國公司名稱，臺灣商工登記沒有資料';p.reg=null;p.flags=[];p.foreign=true;$('cpStatus').textContent='';save();renderCps();return}
    else if(fz.core&&fz.core!==p.q){p.err=`以「${fz.core}」也查無臺灣登記（可能是外國公司、已解散或名稱差異較大）`}}
   if(!ban){p.err=p.err||'查無臺灣登記（名稱不符、外國法人或自然人）';p.reg=null;p.flags=[];
@@ -1305,6 +1313,10 @@ async function runAuto(){if(AUTO)return;AUTO=true;busy(true);const T0=Date.now()
  const g=Object.values(cur().grp||{});const hot=g.filter(x=>x.score>0).length;
  setStatus(`完成：交易對手 ${cur().cps.length} 家，擴展出集團企業 ${g.length} 家，其中 ${hot} 家與標的公司有登記重疊。`+`（費時 ${Math.round((Date.now()-T0)/1000)} 秒，連線 ${CC_NET-N0} 次、快取 ${CC_HIT-H0} 次）`+(dataGaps().length?'　⚠ 資料不完整，請看「總覽」上方警語。':''));
  ensureSnap(false);renderSnap();scheduleOv()}finally{AUTO=false;GPEND=true;busy(false)}}
+$('btnFuzzyAll').onclick=async e=>{const c=cur();const t=c.cps.filter(p=>!p.reg);if(!t.length){$('cpStatus').textContent='沒有查無登記的交易對手';return}
+ const b=e.target;b.disabled=true;t.forEach(p=>{p.fzv=0;p.err='';p.cands=null});let d=0;const idx=c.cps.map((p,i)=>i).filter(i=>!c.cps[i].reg);
+ await pool(idx,4,async i=>{c.cps[i].fzv=2;await checkCp(i);d++;$('cpStatus').textContent=`以簡稱重新比對… ${d}／${idx.length}`});
+ const ok=idx.filter(i=>c.cps[i].reg).length,cd=idx.filter(i=>c.cps[i].cands).length;$('cpStatus').textContent=`完成：${ok} 家對到登記、${cd} 家有候選待選、${idx.length-ok-cd} 家仍查無`;b.disabled=false;save();renderCpsNow();scheduleGraph()};
 $('btnCpUndo').onclick=()=>{const c=cur();const t=(c.cpTrash||[]).pop();if(!t)return;c.cps.splice(Math.min(t.i,c.cps.length),0,t.p);save();renderCpsNow();renderToc();scheduleGraph();$('cpStatus').textContent='已復原：'+t.p.q};
 $('cpTable').addEventListener('mouseenter',()=>{CPS_HOVER=true});$('cpTable').addEventListener('mouseleave',()=>{CPS_HOVER=false;if(CPS_PEND)setTimeout(renderCps,50)});
 $('btnExpandAll').onclick=async e=>{if(AUTO)return;e.target.disabled=true;AUTO=true;busy(true);setStatus('以董監事、地址擴展集團企業…');try{const c0=cur();c0.cps.forEach(p=>delete p.expanded);delete c0.tExpanded;await loadLegalRegs();await expandTarget();await expandAll()}finally{AUTO=false;setStatus('');GPEND=true;busy(false);e.target.disabled=false}};
@@ -1760,7 +1772,7 @@ function tipHtml(n){const r=n.reg;let h=`<b>${esc(n.label)}</b>`;if((n.why||[]).
  if(n.kind==='legal'&&n.cos.length>=2)h+='<br><b>同一法人在多家公司擔任董監事</b>';
  return h}
 function renderWatch(full){const c=cur();const list=c.cps.map((p,i)=>({p,i,s:scoreOf(p)})).sort((a,b)=>b.s-a.s);
- let hR='';{const co=c.cps.map((p,i)=>({p,i})).filter(x=>isRpd(x.p));const pp=(c.rpPersons||[]);if(co.length||pp.length)hR=`<div class="w" style="border-left:5px solid #1565c0;background:#eef5ff"><b>📄 財報揭露的關係人 ${co.length+pp.length} 個（企業 ${co.length}、自然人 ${pp.length}）</b>${co.length?`<div style="margin-top:4px"><b>企業</b><ul>${co.map(x=>`<li><a href="#" data-gn="${esc(x.p.reg&&x.p.ban?'c:'+x.p.ban:'u:'+x.i)}">${esc(x.p.reg?x.p.reg.name:x.p.q)}</a><span class="sub">（${esc(x.p.disc||x.p.role||'')}${x.p.reg?(x.p.fz&&x.p.fz.guess?'；名稱推定為 '+esc(x.p.reg.name)+'，請確認':x.p.fz?'；'+esc(x.p.reg.name):''):(x.p.cands?'；名稱不完整，有候選待選':x.p.foreign?'；外國公司':'；未對到商工登記')}）</span></li>`).join('')}</ul></div>`:''}${pp.length?`<div><b>自然人</b><ul>${pp.map(x=>`<li><a href="#" data-gn="${esc('p:'+x.name)}">${esc(x.name)}</a><span class="sub">（${esc(x.relation||'')}）</span>${rpTxHtml(rpTx(c,x.name))}</li>`).join('')}</ul></div>`:''}<div class="sub">來源：${esc(((RPT[c.ticker]||{}).quarters||[])[0]?RPT[c.ticker].quarters[0].roc+' 財報附註「關係人交易」':'財報附註')}。勾選「凸顯財報揭露關係人」可讓其他節點變淡。</div></div>`}
+ let hR='';{const co=c.cps.map((p,i)=>({p,i})).filter(x=>isRpd(x.p));const pp=(c.rpPersons||[]);if(co.length||pp.length)hR=`<div class="w" style="border-left:5px solid #1565c0;background:#eef5ff"><b>📄 財報揭露的關係人 ${co.length+pp.length} 個（企業 ${co.length}、自然人 ${pp.length}）</b>${co.length?`<div style="margin-top:4px"><b>企業</b><ul>${co.map(x=>`<li><a href="#" data-gn="${esc(x.p.reg&&x.p.ban?'c:'+x.p.ban:'u:'+x.i)}">${esc(x.p.reg?x.p.reg.name:x.p.q)}</a><span class="sub">（${esc(x.p.disc||x.p.role||'')}${x.p.reg?(x.p.fz&&x.p.fz.guess?'；名稱推定為 '+esc(x.p.reg.name)+'，請確認':x.p.fz?'；'+esc(x.p.reg.name):''):(x.p.cands?'；名稱不完整，有候選待選':x.p.foreign?'；境外／外國公司':x.p.err?'；'+esc(x.p.err.length>40?x.p.err.slice(0,40)+'…':x.p.err):'；尚未核對（查詢中）')}）</span></li>`).join('')}</ul></div>`:''}${pp.length?`<div><b>自然人</b><ul>${pp.map(x=>`<li><a href="#" data-gn="${esc('p:'+x.name)}">${esc(x.name)}</a><span class="sub">（${esc(x.relation||'')}）</span>${rpTxHtml(rpTx(c,x.name))}</li>`).join('')}</ul></div>`:''}<div class="sub">來源：${esc(((RPT[c.ticker]||{}).quarters||[])[0]?RPT[c.ticker].quarters[0].roc+' 財報附註「關係人交易」':'財報附註')}。勾選「凸顯財報揭露關係人」可讓其他節點變淡。</div></div>`}
  let h=hR+discBox('留意清單與關係圖都是公開資料的自動比對：同名不等於同一人、同址不等於同一集團、政治獻金同名不代表是同一位捐贈者。不能當成判斷依據，請自行查證。');
  {const da=c.cps.filter(p=>(p.dirAddr||[]).length);if(da.length)h+=`<div class="w hi da" data-n="${esc('c:'+da[0].ban)}"><b>⚠ 交易對手與董監事的其他企業同址／同棟 ${da.length} 家</b><ul>${da.map(p=>`<li><b>${esc(p.reg.name)}</b>：${p.dirAddr.map(d=>`${d.lv} ${esc(d.name)}（${esc(d.via)}）`).join('；')}<br><span class="sub">${esc(p.reg.addr)}</span></li>`).join('')}</ul><div class="sub">同址只是登記事實，需再查是否實際共用辦公處所、人員或資金往來。</div></div>`;
   else if(c.cps.some(p=>p.reg)&&!dirCos(c).size)h+=`<div class="w lo"><b>尚無董監事其他企業資料</b><div class="sub">按「擴展集團」後，才能比對交易對手是否與董監事的其他企業同址。</div></div>`}
