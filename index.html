@@ -357,7 +357,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.11.2', BUILT='2026-12-02';
+const VERSION='v0.11.3', BUILT='2026-12-02';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -408,7 +408,13 @@ async function companyGet(path,opt={}){const url=DB.settings.companyApi.replace(
 async function pool(items,n,fn){let i=0,done=0;const run=async()=>{while(i<items.length){const k=i++;try{await fn(items[k],k)}catch(e){}done++}};await Promise.all(Array.from({length:Math.min(n,items.length)},run))}
 async function pccGet(path){const url=DB.settings.pccApi.replace(/\/$/,'')+path;const h={};
  if(DB.settings.token)h.Authorization='Bearer '+DB.settings.token;
- let r;try{r=await fetch(url,{headers:h})}catch(e){if(proxyUrl())return await pxJson(url,{viaProxy:true});throw e}if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+ let last;for(let a=0;a<4;a++){let r;
+  try{r=await fetch(url,{headers:h})}catch(e){last=e.name==='AbortError'?new Error('連線逾時'):new Error('連線失敗');if(a===3&&proxyUrl())return await pxJson(url,{viaProxy:true});await sleep(1500*(a+1));continue}
+  if(r.status===429||r.status>=500){last=new Error('HTTP '+r.status+(r.status===429?'（查詢太頻繁）':''));await sleep(2500*(a+1));continue}
+  if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+ throw last||new Error('查詢失敗')}
+const pccWeb=r=>r.unit&&r.job?`https://openfunltd.github.io/pcc-viewer/tender.html?unit_id=${encodeURIComponent(r.unit)}&job_number=${encodeURIComponent(r.job)}${r.date?'&date='+r.date:''}${r.fn?'&filename='+encodeURIComponent(r.fn):''}`:'';
+const wanC=x=>x>=1e4?Math.round(x/1e4).toLocaleString()+' 萬':Math.round(x).toLocaleString()+' 元';
 
 /* ---------- normalisers & comparison ---------- */
 const fw=s=>String(s||'').replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/　/g,' ');
@@ -548,21 +554,21 @@ function pccScope(c){const sc={target:[],rpd:[],grp:[]};const seen=new Set();con
  if(c.target)put(sc.target,c.ban,c.target.name);c.cps.forEach(p=>{if(isRpd(p)&&p.reg)put(sc.rpd,p.ban,p.reg.name)});
  let full=null;try{full=buildGraph()}catch(e){}if(full)full.groups.forEach(g=>g.forEach(id=>{const n=full.nodes.find(x=>x.id===id);if(n&&n.ban&&n.kind!=='person')put(sc.grp,n.ban,n.label)}));return sc}
 function pccKeysFor(obj,key){if(!obj)return[];const m=Array.isArray(obj)?Object.assign({},...obj):obj;return m[key]||[]}
-async function loadPcc(force){const c=cur();if(!c||!c.target)return;if(c.pcc&&!force&&c.pcc.ver===1)return;const sc=pccScope(c);const all=[...sc.target,...sc.rpd,...sc.grp];
+async function loadPcc(force,onlyFailed){const c=cur();if(!c||!c.target)return;if(c.pcc&&!force&&!onlyFailed&&c.pcc.ver===1)return;const sc=onlyFailed&&c.pcc?c.pcc.scope:pccScope(c);let all=[...sc.target,...sc.rpd,...sc.grp];const seenB=new Set();all=all.filter(x=>!seenB.has(x.ban)&&seenB.add(x.ban));if(onlyFailed&&c.pcc)all=all.filter(x=>{const b=c.pcc.by[x.ban];return !b||b.err});
  const cut=(()=>{const d=new Date();d.setFullYear(d.getFullYear()-PCC_YEARS);return +(d.toISOString().slice(0,10).replace(/-/g,''))})();const by={};let d=0,err=0;
- await pool(all,4,async co=>{d++;if(AUTO)setStatus(`查詢政府採購… ${d}／${all.length}（${co.name}）`);const recs=[];let pages=0,total=0,trunc=false;
-  try{for(let pg=1;pg<=PCC_MAXPAGES;pg++){const r=await pccGet(`/searchbycompanyid?query=${co.ban}&page=${pg}&columns[]=${encodeURIComponent('決標資料:總決標金額')}`);pages++;total=r.total_records||0;
+ await pool(all,2,async co=>{d++;if(AUTO)setStatus(`查詢政府採購… ${d}／${all.length}（${co.name}）`);const recs=[];let pages=0,total=0,trunc=false;
+  try{for(let pg=1;pg<=PCC_MAXPAGES;pg++){const r=await pccGet(`/searchbycompanyid?query=${co.ban}&page=${pg}&columns[]=${encodeURIComponent('決標資料:總決標金額')}&columns[]=url`);pages++;total=r.total_records||0;
     const rs=r.records||[];let older=false;rs.forEach(x=>{if(+x.date<cut){older=true;return}const b=x.brief||{};const cp=b.companies||{};const myName=(cp.names||[])[(cp.ids||[]).indexOf(co.ban)]||co.name;
      const keys=pccKeysFor(cp.name_key,myName).join('|');const win=/未得標廠商/.test(keys)?false:/得標廠商/.test(keys)?true:null;
      const amt=x.detail&&x.detail['決標資料:總決標金額']?+String(x.detail['決標資料:總決標金額']).replace(/[^\d.]/g,'')||null:null;
-     recs.push({date:String(x.date),type:b.type||'',title:b.title||'',unit:x.unit_id,unitName:x.unit_name||x.unit_id,job:x.job_number,win,amt,api:x.tender_api_url||'',others:(cp.ids||[]).map((id,k)=>({id,name:(cp.names||[])[k]||id})).filter(o=>o.id!==co.ban)})});
+     recs.push({date:String(x.date),fn:x.filename||'',url:(x.detail&&/^https?:\/\//.test(x.detail.url||'')?x.detail.url:''),type:b.type||'',title:b.title||'',unit:x.unit_id,unitName:x.unit_name||x.unit_id,job:x.job_number,win,amt,api:x.tender_api_url||'',others:(cp.ids||[]).map((id,k)=>({id,name:(cp.names||[])[k]||id})).filter(o=>o.id!==co.ban)})});
     if(older||rs.length<100||pg*100>=total)break;if(pg===PCC_MAXPAGES)trunc=true}}catch(e){err++;by[co.ban]={name:co.name,err:e.message,recs:[]};return}
   by[co.ban]={name:co.name,recs,total,trunc}});
- c.pcc={ver:1,at:now(),years:PCC_YEARS,scope:sc,by,err};c.pcc.patterns=pccPatterns(c);save();renderPcc()}
+ if(onlyFailed&&c.pcc){Object.assign(c.pcc.by,by);c.pcc.err=Object.values(c.pcc.by).filter(b=>b.err).length;c.pcc.retryAt=now()}else c.pcc={ver:1,at:now(),years:PCC_YEARS,scope:sc,by,err};c.pcc.patterns=pccPatterns(c);save();renderPcc()}
 function pccPatterns(c){const P=c.pcc;if(!P)return{cobid:[],agency:[]};let full=null;try{full=buildGraph()}catch(e){}const gOf={};if(full)full.groups.forEach((g,gi)=>g.forEach(id=>{if(id.startsWith('c:'))gOf[id.slice(2)]=gi}));
  const inScope=new Set(Object.keys(P.by));const cob={};
  Object.entries(P.by).forEach(([ban,b])=>(b.recs||[]).forEach(r=>{const mates=r.others.filter(o=>inScope.has(o.id));if(!mates.length)return;const k=r.unit+'|'+r.job+'|'+r.date;
-  const o=cob[k]=cob[k]||{date:r.date,title:r.title,unitName:r.unitName,type:r.type,api:r.api,cos:new Map()};o.cos.set(ban,{ban,name:b.name,win:r.win});mates.forEach(m=>{if(!o.cos.has(m.id))o.cos.set(m.id,{ban:m.id,name:m.name,win:null})})}));
+  const o=cob[k]=cob[k]||{date:r.date,title:r.title,unitName:r.unitName,type:r.type,api:r.api,web:pccWeb(r),cos:new Map()};o.cos.set(ban,{ban,name:b.name,win:r.win});mates.forEach(m=>{if(!o.cos.has(m.id))o.cos.set(m.id,{ban:m.id,name:m.name,win:null})})}));
  const cobid=Object.values(cob).map(o=>({...o,cos:[...o.cos.values()]})).filter(o=>o.cos.length>=2).sort((a,b)=>b.date.localeCompare(a.date));
  const ag={};Object.entries(P.by).forEach(([ban,b])=>(b.recs||[]).filter(r=>r.win).forEach(r=>{const gi=gOf[ban];const k=r.unit+'|'+(gi??('c'+ban));const o=ag[k]=ag[k]||{unitName:r.unitName,unit:r.unit,gi,n:0,amt:0,cos:new Set()};o.n++;o.amt+=r.amt||0;o.cos.add(b.name)}));
  const agency=Object.values(ag).filter(o=>o.gi!=null&&o.n>=3).map(o=>({...o,cos:[...o.cos]})).sort((a,b)=>b.n-a.n);
@@ -1424,18 +1430,23 @@ function renderPcc(){const box=$('pccBox');if(!box)return;const c=cur();const P=
  const cobK=new Set(((P.patterns||{}).cobid||[]).map(o=>o.date+'|'+o.title));
  const rows=[];Object.entries(P.by||{}).forEach(([ban,b])=>(b.recs||[]).forEach(r=>rows.push({...r,ban,co:b.name,cat:cat[ban]||'',cob:cobK.has(r.date+'|'+r.title)})));rows.sort((a,b)=>b.date.localeCompare(a.date));
  const f=c.pccFilter||(c.pccFilter={co:'',res:'',q:'',cob:false});
- const cos=[...new Set(rows.map(r=>r.co))];const shown=rows.filter(r=>(!f.co||r.co===f.co)&&(!f.res||(f.res==='win'?r.win===true:f.res==='lose'?r.win===false:r.win==null))&&(!f.q||(r.title+r.unitName).includes(f.q))&&(!f.cob||r.cob));
+ const cos=[...new Set(rows.map(r=>r.co))];const coCat={};rows.forEach(r=>coCat[r.co]=r.cat);
+ const coOk=r=>!f.co||(f.co==='@target'?r.cat==='標的':f.co==='@rel'?r.cat!=='標的':f.co==='@rpd'?r.cat==='財報關係人':f.co==='@grp'?r.cat==='疑似同集團':r.co===f.co);
+ const nCat=k=>new Set(rows.filter(r=>k==='rel'?r.cat!=='標的':r.cat===k).map(r=>r.co)).size;
+ const errB=Object.values(P.by||{}).filter(b=>b.err);const errWhy={};errB.forEach(b=>errWhy[b.err]=(errWhy[b.err]||0)+1);
+ const optG=(lb,k)=>{const L=cos.filter(x=>coCat[x]===k);return L.length?`<optgroup label="${lb}">${L.map(x=>`<option value="${esc(x)}" ${f.co===x?'selected':''}>${esc(x)}</option>`).join('')}</optgroup>`:''};
+ const shown=rows.filter(r=>coOk(r)&&(!f.res||(f.res==='win'?r.win===true:f.res==='lose'?r.win===false:r.win==null))&&(!f.q||(r.title+r.unitName).includes(f.q))&&(!f.cob||r.cob));
  const fd=d=>d&&d.length===8?`${d.slice(0,4)}/${d.slice(4,6)}/${d.slice(6)}`:d;
- box.innerHTML=`<div class="msg" style="background:#efebe9;border-left:5px solid #8d6e63"><b>查詢範圍</b>：標的公司 ${sc.target.length} 家、財報揭露關係人 ${sc.rpd.length} 家、疑似同集團公司 ${sc.grp.length} 家；近 ${P.years} 年、每家最多 ${PCC_MAXPAGES*100} 筆。其他交易對手、自然人未查。資料來源：pcc-api.openfun.app（政府電子採購網公告整理），查詢 ${esc(P.at)}。${P.err?` <b>${P.err} 家查詢失敗。</b>`:''}</div>
-  <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0"><select id="pfCo"><option value="">全部公司（${cos.length}）</option>${cos.map(x=>`<option ${f.co===x?'selected':''}>${esc(x)}</option>`).join('')}</select>
+ box.innerHTML=`<div class="msg" style="background:#efebe9;border-left:5px solid #8d6e63"><b>查詢範圍</b>：標的公司 ${sc.target.length} 家、財報揭露關係人 ${sc.rpd.length} 家、疑似同集團公司 ${sc.grp.length} 家；近 ${P.years} 年、每家最多 ${PCC_MAXPAGES*100} 筆。其他交易對手、自然人未查。資料來源：pcc-api.openfun.app（政府電子採購網公告整理），查詢 ${esc(P.at)}。${P.err?` <b>${P.err} 家查詢失敗</b>（${esc(Object.entries(errWhy).map(([k,v])=>`${k} ${v} 家`).join('；'))}），這些公司的採購紀錄沒有列入。 <button class="sm" id="pfRetry">重查失敗的 ${P.err} 家</button>`:''}${P.retryAt?`<span class="sub">（最後重查 ${esc(P.retryAt)}）</span>`:''}</div>
+  <div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0"><select id="pfCo"><option value="">全部公司（含標的、相關公司｜${cos.length} 家）</option><option value="@target" ${f.co==='@target'?'selected':''}>只看標的公司（${nCat('標的')} 家）</option><option value="@rel" ${f.co==='@rel'?'selected':''}>只看相關公司（財報關係人＋疑似同集團｜${nCat('rel')} 家）</option><option value="@rpd" ${f.co==='@rpd'?'selected':''}>　└ 財報關係人（${nCat('財報關係人')} 家）</option><option value="@grp" ${f.co==='@grp'?'selected':''}>　└ 疑似同集團（${nCat('疑似同集團')} 家）</option>${optG('標的公司','標的')}${optG('財報關係人','財報關係人')}${optG('疑似同集團','疑似同集團')}</select>
    <select id="pfRes"><option value="">全部結果</option><option value="win" ${f.res==='win'?'selected':''}>得標</option><option value="lose" ${f.res==='lose'?'selected':''}>未得標</option><option value="na" ${f.res==='na'?'selected':''}>其他公告</option></select>
    <input id="pfQ" placeholder="搜尋案名或機關" value="${esc(f.q)}" style="width:180px"><label class="chk"><input type="checkbox" id="pfCob" ${f.cob?'checked':''}> 只看同案投標</label>
    <span class="sub">顯示 ${shown.length}／${rows.length} 筆</span><button class="ghost sm" id="pfCsv">下載 CSV</button></div>
-  ${rows.length?`<div class="scroll" style="max-height:520px"><table class="fin"><thead><tr><th>日期</th><th>公司</th><th>機關</th><th>案名</th><th>公告類型</th><th>結果</th><th class="num">決標金額</th><th>同案的範圍內公司</th><th></th></tr></thead><tbody>${shown.slice(0,500).map(r=>`<tr class="${r.cob?'da-row':''}"><td>${fd(r.date)}</td><td>${esc(r.co)}<div class="sub">${esc(r.cat)}</div></td><td>${esc(r.unitName)}</td><td>${esc(r.title)}</td><td class="sub">${esc(r.type)}</td><td>${r.win===true?'<b style="color:#1b5e20">得標</b>':r.win===false?'未得標':'—'}</td><td class="num">${r.amt?wan(r.amt):'—'}</td><td class="sub">${r.cob?'⚠ ':''}${esc(r.others.filter(o=>cat[o.id]).map(o=>o.name).join('、'))}</td><td>${r.api?`<a href="${esc(r.api)}" target="_blank" rel="noopener">原始資料↗</a>`:''}</td></tr>`).join('')}</tbody></table></div>${shown.length>500?'<div class="sub">只顯示前 500 筆，請用篩選縮小範圍或下載 CSV。</div>':''}`:'<p class="sub">查詢範圍內的公司近 5 年沒有政府採購紀錄。</p>'}
+  ${rows.length?`<div class="scroll" style="max-height:520px"><table class="fin"><thead><tr><th>日期</th><th>公司</th><th>機關</th><th>案名</th><th>公告類型</th><th>結果</th><th class="num">決標金額</th><th>同案的範圍內公司</th><th>原始資料</th></tr></thead><tbody>${shown.slice(0,500).map(r=>`<tr class="${r.cob?'da-row':''}"><td>${fd(r.date)}</td><td>${esc(r.co)}<div class="sub">${esc(r.cat)}</div></td><td>${esc(r.unitName)}</td><td>${esc(r.title)}</td><td class="sub">${esc(r.type)}</td><td>${r.win===true?'<b style="color:#1b5e20">得標</b>':r.win===false?'未得標':'—'}</td><td class="num">${r.amt?wanC(r.amt):'—'}</td><td class="sub">${r.cob?'⚠ ':''}${esc(r.others.filter(o=>cat[o.id]).map(o=>o.name).join('、'))}</td><td style="white-space:nowrap">${pccWeb(r)?`<a href="${esc(pccWeb(r))}" target="_blank" rel="noopener" title="開啟標案網頁（openfun 政府採購資料瀏覽器，整理自政府電子採購網）">標案網頁↗</a>`:''}${r.url?`<br><a href="${esc(r.url)}" target="_blank" rel="noopener" title="政府電子採購網原始公告">採購網公告↗</a>`:''}</td></tr>`).join('')}</tbody></table></div>${shown.length>500?'<div class="sub">只顯示前 500 筆，請用篩選縮小範圍或下載 CSV。</div>':''}`:'<p class="sub">查詢範圍內的公司近 5 年沒有政府採購紀錄。</p>'}
   ${discBox('採購紀錄是公開公告的整理，可能有遺漏；同案投標可能是正常競爭，也可能是陪標或圍標，需看投標文件與決標過程判斷，不能當成判斷依據。')}`;
  const upd=()=>{f.co=$('pfCo').value;f.res=$('pfRes').value;f.q=$('pfQ').value.trim();f.cob=$('pfCob').checked;save();renderPcc()};
- $('pfCo').onchange=upd;$('pfRes').onchange=upd;$('pfCob').onchange=upd;$('pfQ').onkeydown=e=>{if(e.key==='Enter')upd()};$('pfQ').onblur=upd;
- $('pfCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const csv='﻿'+['日期,公司,統編,範圍類別,機關,案名,公告類型,結果,決標金額,同案範圍內公司,原始資料'].concat(shown.map(r=>[fd(r.date),r.co,r.ban,r.cat,r.unitName,r.title,r.type,r.win===true?'得標':r.win===false?'未得標':'',r.amt||'',r.others.filter(o=>cat[o.id]).map(o=>o.name).join('、'),r.api].map(q).join(','))).join('\n');download(`${c.ticker}_政府採購.csv`,csv,'text/csv')}}
+ $('pfCo').onchange=upd;if($('pfRetry'))$('pfRetry').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='重查中…';try{await loadPcc(false,true)}finally{renderGraph();scheduleOv()}const P2=cur().pcc;toast(P2.err?`重查完成，仍有 ${P2.err} 家失敗，可稍後再按一次。`:'重查完成，全部成功。')};$('pfRes').onchange=upd;$('pfCob').onchange=upd;$('pfQ').onkeydown=e=>{if(e.key==='Enter')upd()};$('pfQ').onblur=upd;
+ $('pfCsv').onclick=()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const csv='﻿'+['日期,公司,統編,範圍類別,機關,案名,公告類型,結果,決標金額(元),同案範圍內公司,標案網頁,採購網公告'].concat(shown.map(r=>[fd(r.date),r.co,r.ban,r.cat,r.unitName,r.title,r.type,r.win===true?'得標':r.win===false?'未得標':'',r.amt||'',r.others.filter(o=>cat[o.id]).map(o=>o.name).join('、'),pccWeb(r),r.url||''].map(q).join(','))).join('\n');download(`${c.ticker}_政府採購.csv`,csv,'text/csv')}}
 function renderBiz(){const box=$('bizBox');if(!box)return;const B=cur().biz;if(DB.settings.publicMode){box.innerHTML='<p class="sub">對外公開模式下不顯示 AI 整理的業務關係線索（資料授權待確認）。</p>';return}
  if(!B){box.innerHTML='<p class="sub">選擇股票後自動讀取。</p>';return}if(B.err){box.innerHTML=`<p class="sub">${esc(B.err)}</p>`;return}
  const lvl={primary:'公司文件',media:'媒體',other:'其他'};
@@ -1810,7 +1821,7 @@ function detailHtml(n,links,byId){const c=cur(),r=n.reg;let h=`<button class="gh
   if(n.cos.length>=2)h+=`<div class="msg warn" style="margin:6px 0">同名出現在 ${n.cos.length} 個法人${n.same?`，可能為同一人的程度「${esc(n.same.level)}」：${n.same.reasons.map(esc).join('；')}`:''}。同名不等於同一人，需以身分資料確認。</div>`}
  if(n.kind==='biz')h+=`<div>業務線索（AI 整理）：${esc(n.biz.label)}｜${esc(n.biz.detail||'')}<div class="sub">時點 ${esc(n.biz.as_of||'')}</div></div>`;
  if(n.roles&&n.kind!=='person')h+=`<div style="margin-top:6px"><b>在圖中的身分</b><ul style="margin:2px 0;padding-left:18px">${[...new Set(n.roles)].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
- {const PC=c.pcc;if(PC){const b=n.ban&&PC.by[n.ban];if(b&&!b.err&&b.recs.length)h+=`<details><summary><b>🏛 政府採購（近 ${PC.years} 年）${b.recs.length} 筆，得標 ${b.recs.filter(r=>r.win).length} 筆</b></summary><table>${b.recs.slice(0,15).map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.title)}<div class="sub">${esc(r.unitName)}｜${esc(r.type)}</div></td><td>${r.win===true?'得標':r.win===false?'未得標':'—'}${r.amt?'<br>'+wan(r.amt):''}</td></tr>`).join('')}</table>${b.recs.length>15?`<div class="sub">另 ${b.recs.length-15} 筆</div>`:''}</details>`;
+ {const PC=c.pcc;if(PC){const b=n.ban&&PC.by[n.ban];if(b&&!b.err&&b.recs.length)h+=`<details><summary><b>🏛 政府採購（近 ${PC.years} 年）${b.recs.length} 筆，得標 ${b.recs.filter(r=>r.win).length} 筆</b></summary><table>${b.recs.slice(0,15).map(r=>`<tr><td>${esc(r.date)}</td><td>${pccWeb(r)?`<a href="${esc(pccWeb(r))}" target="_blank" rel="noopener">${esc(r.title)}↗</a>`:esc(r.title)}<div class="sub">${esc(r.unitName)}｜${esc(r.type)}</div></td><td>${r.win===true?'得標':r.win===false?'未得標':'—'}${r.amt?'<br>'+wanC(r.amt):''}</td></tr>`).join('')}</table>${b.recs.length>15?`<div class="sub">另 ${b.recs.length-15} 筆</div>`:''}</details>`;
   else if(n.ban&&!b&&n.kind!=='person')h+=`<div class="sub">🏛 政府採購：此公司不在查詢範圍（只查標的、財報揭露關係人、疑似同集團公司）。</div>`;
   if(n.kind==='gov'){const rows=links.filter(l=>l.type==='pcc'&&l.target.id===n.id).map(l=>`<tr><td>${esc(l.source.label)}</td><td>${esc(l.label)}</td></tr>`).join('');h+=`<table>${rows}</table>`}}}
  {const DN=DNv(c);if(DN&&!DN.err){
@@ -1842,7 +1853,7 @@ function nodeWhy(n,full){const w=[];const p=n.cp!=null?cur().cps[n.cp]:null;
  return w}
 function tipHtml(n){const r=n.reg;let h=`<b>${esc(n.label)}</b>`;if((n.why||[]).length)h+=`<div style="margin:4px 0;padding:4px 6px;background:#c62828;border-radius:4px"><b>⚠ 留意原因</b><br>${n.why.map(x=>'・'+esc(x)).join('<br>')}</div>`;
  if(n.ban)h+=`<br>統編 ${esc(n.ban)}`;
- if(n.pcc){const q=n.pcc;h+=`<div style="margin:4px 0;padding:4px 6px;background:#4e342e;border-radius:4px"><b>🏛 政府採購（近 ${PCC_YEARS} 年）</b><br>${q.err?'查詢失敗：'+esc(q.err):`共 ${q.n} 筆、得標 ${q.w} 筆${q.amt?'、得標金額 '+wan(q.amt):''}${q.units.length?'<br>主要得標機關：'+q.units.map(u=>esc(u[0])+' '+u[1]+' 件').join('、'):''}${q.last?`<br>最近：${esc(q.last.date)} ${esc(q.last.unitName)}「${esc(q.last.title.length>24?q.last.title.slice(0,24)+'…':q.last.title)}」`:''}${n.cobid?`<br><b>⚠ 與查詢範圍內其他公司同案投標 ${n.cobid} 案</b>`:''}`}<br><span style="color:#ccc">明細見下方「政府採購紀錄」列表</span></div>`}
+ if(n.pcc){const q=n.pcc;h+=`<div style="margin:4px 0;padding:4px 6px;background:#4e342e;border-radius:4px"><b>🏛 政府採購（近 ${PCC_YEARS} 年）</b><br>${q.err?'查詢失敗：'+esc(q.err):`共 ${q.n} 筆、得標 ${q.w} 筆${q.amt?'、得標金額 '+wanC(q.amt):''}${q.units.length?'<br>主要得標機關：'+q.units.map(u=>esc(u[0])+' '+u[1]+' 件').join('、'):''}${q.last?`<br>最近：${esc(q.last.date)} ${esc(q.last.unitName)}「${esc(q.last.title.length>24?q.last.title.slice(0,24)+'…':q.last.title)}」`:''}${n.cobid?`<br><b>⚠ 與查詢範圍內其他公司同案投標 ${n.cobid} 案</b>`:''}`}<br><span style="color:#ccc">明細見下方「政府採購紀錄」列表</span></div>`}
  else if(n.ban&&cur().pcc&&n.kind!=='person'&&n.kind!=='pol')h+=`<div style="color:#ccc;font-size:11px">🏛 政府採購：不在查詢範圍</div>`;
  if(r)h+=`<br>${esc(r.status)}・代表人 ${esc(r.rep)}<br>${esc(r.addr)}<br>設立 ${esc(r.est)}　董監事 ${r.dirs.length} 人`;
  if(n.kind==='unknown')h+=`<br>${esc(n.err)}`;
@@ -1864,8 +1875,8 @@ function renderWatch(full){const c=cur();const list=c.cps.map((p,i)=>({p,i,s:sco
    h+=`<div class="w ${pt.cobid.length?'hi':'mid'}" style="border-left-color:#8d6e63"><b>🏛 政府採購（近 ${PC.years} 年）：${tot} 筆，得標 ${win} 筆</b>
     <div class="sub"><b>查詢範圍</b>：標的公司 ${sc.target.length} 家、財報揭露關係人 ${sc.rpd.length} 家、疑似同集團公司 ${sc.grp.length} 家，共 ${sc.target.length+sc.rpd.length+sc.grp.length} 家；其他交易對手、自然人未查。${PC.err?`其中 ${PC.err} 家查詢失敗。`:''}查詢 ${esc(PC.at)}。</div>
     <details><summary>查了哪些公司</summary><div class="sub">${[['標的',sc.target],['財報揭露關係人',sc.rpd],['疑似同集團',sc.grp]].map(([t,a])=>a.length?`<b>${t}</b>：${a.map(x=>esc(x.name)+'（'+((by[x.ban]||{}).recs||[]).length+'）').join('、')}`:'').filter(Boolean).join('<br>')}</div></details>
-    ${pt.cobid.length?`<div style="margin-top:4px"><b>⚠ 同一標案有 2 家以上查詢範圍內的公司投標：${pt.cobid.length} 案</b><ul>${pt.cobid.slice(0,8).map(o=>`<li>${esc(o.date)} ${esc(o.unitName)}「${esc(o.title)}」：${o.cos.map(x=>esc(x.name)+(x.win===true?'（得標）':x.win===false?'（未得標）':'')).join('、')}</li>`).join('')}</ul></div>`:''}
-    ${pt.agency.length?`<div><b>同一機關決標給同一疑似集團 3 次以上</b><ul>${pt.agency.slice(0,6).map(o=>`<li>${esc(o.unitName)}：${o.n} 次${o.amt?'、'+wan(o.amt):''}（${esc(o.cos.join('、'))}）</li>`).join('')}</ul></div>`:''}
+    ${pt.cobid.length?`<div style="margin-top:4px"><b>⚠ 同一標案有 2 家以上查詢範圍內的公司投標：${pt.cobid.length} 案</b><ul>${pt.cobid.slice(0,8).map(o=>`<li>${esc(o.date)} ${esc(o.unitName)}「${o.web?`<a href="${esc(o.web)}" target="_blank" rel="noopener">${esc(o.title)}↗</a>`:esc(o.title)}」：${o.cos.map(x=>esc(x.name)+(x.win===true?'（得標）':x.win===false?'（未得標）':'')).join('、')}</li>`).join('')}</ul></div>`:''}
+    ${pt.agency.length?`<div><b>同一機關決標給同一疑似集團 3 次以上</b><ul>${pt.agency.slice(0,6).map(o=>`<li>${esc(o.unitName)}：${o.n} 次${o.amt?'、'+wanC(o.amt):''}（${esc(o.cos.join('、'))}）</li>`).join('')}</ul></div>`:''}
     <div class="sub">同案投標可能是正常競爭，也可能是陪標或圍標，需看投標文件、價格與決標過程才能判斷；不能當成判斷依據。</div></div>`}}
   {const gd=(full&&full.groups||[]).filter(g=>g.don);if(gd.length)h+=`<div class="w hi"><b>$ 疑似同集團有政治獻金 ${gd.length} 群</b><ul>${gd.map((g,gi)=>`<li><button class="sm" data-gda="${full.groups.indexOf(g)}" style="margin:2px 0 4px">📊 細部分析：捐給誰</button><br>${g.don.cos.map(x=>esc(x.label)+' '+wan(x.amt)).join('、')||'（無企業捐贈）'}${g.don.ppl.length?`；同名個人：${g.don.ppl.map(esc).join('、')}`:''}</li>`).join('')}</ul><div class="sub">個人只是與董監事／財報揭露關係人同名，需以身分資料確認。</div></div>`}
   if(bz.length)h+=`<div class="w mid" data-n="${esc('c:'+bz[0][0])}"><b>$ 有捐政治獻金的企業 ${bz.length} 家</b><ul>${bz.slice(0,10).map(([ban,b])=>`<li>${esc(b.name)}（${esc(b.role)}）：${b.recs.length} 筆、合計 ${wan(b.total)}，受贈 ${esc([...new Set(b.recs.map(r=>r.cand))].slice(0,4).join('、'))}</li>`).join('')}</ul></div>`;
