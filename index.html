@@ -357,7 +357,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.11.1', BUILT='2026-12-02';
+const VERSION='v0.11.2', BUILT='2026-12-02';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -391,6 +391,9 @@ async function ccGet(k){const m=CC_MEM.get(k);if(m&&Date.now()-m.t<CC_TTL)return
  return new Promise(res=>{try{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>{const x=q.result;if(x&&Date.now()-x.t<CC_TTL){CC_MEM.set(k,x);res(x.v)}else res(undefined)};q.onerror=()=>res(undefined)}catch(e){res(undefined)}})}
 async function ccSet(k,v){const x={t:Date.now(),v};CC_MEM.set(k,x);const db=await ccDb();if(!db)return;try{db.transaction('kv','readwrite').objectStore('kv').put(x,k)}catch(e){}}
 async function ccClear(){CC_MEM.clear();const db=await ccDb();if(db)try{db.transaction('kv','readwrite').objectStore('kv').clear()}catch(e){}}
+// 所有網路請求加逾時，避免外部資料來源沒回應時畫面一直停在「讀取中」
+const _fetch=window.fetch.bind(window);
+window.fetch=(u,o={})=>{if(o.signal)return _fetch(u,o);const url=String(u&&u.url||u);const ms=/raw\.githubusercontent|jsdelivr|ardata/.test(url)?90000:30000;const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms);return _fetch(u,{...o,signal:ac.signal}).finally(()=>clearTimeout(t))};
 const NET_MAX=6;let NET_N=0;const NET_Q=[];
 async function netSlot(fn){if(NET_N>=NET_MAX)await new Promise(r=>NET_Q.push(r));NET_N++;try{return await fn()}finally{NET_N--;const nx=NET_Q.shift();if(nx)nx()}}
 async function companyFetch(url){for(let a=0;a<3;a++){try{const r=await fetch(url);if(r.status===429||r.status>=500){await sleep(1200*(a+1));continue}if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
@@ -653,7 +656,7 @@ function renderCols(){scheduleOv();renderSnap();const p=period();if(!p){$('cols'
   dialog(`<h2>移到哪一欄</h2><div class="row">${COLS.filter(C=>C.k!==k).map(C=>`<button class="ghost" data-to="${C.k}">${C.t}</button>`).join('')}<button class="ghost" id="eNo">取消</button></div>`);
   $('dlgBody').querySelectorAll('[data-to]').forEach(x=>x.onclick=()=>{p.cols[x.dataset.to].push(p.cols[k].splice(+i,1)[0]);save();closeDlg();renderCols()});$('eNo').onclick=closeDlg})}
 function renderAll(){scheduleOv();if(!DB.current||!DB.cases[DB.current]){const ids=Object.keys(DB.cases);if(ids.length)DB.current=ids[0];else{newCase();return}}
- renderToc();renderTarget();renderFin();renderRpt();renderPcc();if(cur().ticker&&!RPT[cur().ticker])loadRpt();renderMopsAll();renderBiz();if(cur().ticker&&!cur().biz)loadBiz();if(cur().ticker&&!cur().hold)loadHold();if(proxyUrl()&&cur().ticker&&!MOPSD[cur().ticker])loadMopsAll();renderMops();renderCps();renderPeriods();renderChecks();renderCols()}
+ renderToc();renderTarget();renderFin();renderRpt();renderPcc();if(cur().ticker&&!RPT[cur().ticker])loadRpt();renderMopsAll();renderBiz();if(cur().ticker&&!cur().biz)loadBiz();if(cur().ticker&&!cur().hold)loadHold();if(proxyUrl()&&cur().ticker&&!MOPSD[cur().ticker])loadMopsAll();renderMops();renderCps();renderPeriods();renderChecks();renderCols();maybeResume()}
 
 /* ---------- dialogs ---------- */
 function dialog(html){$('dlgBody').innerHTML=html;$('dlg').classList.add('on')}
@@ -812,16 +815,22 @@ async function pickStock(id){const s=(STOCKS||[]).find(x=>x[0]===id);$('stkList'
  let c=cur();
  if(c.ticker&&c.ticker!==id){ // 已有其他標的：開新卷宗，避免覆蓋
   newCase(true);c=cur()}
- c.ticker=id;c.name=s?s[1]:id;c.industry=s?s[2]:'';c.market=s?MKT[s[3]]||s[3]:'';save();renderAll();
- setStatus('正在找統一編號…');
+ c.ticker=id;c.name=s?s[1]:id;c.industry=s?s[2]:'';c.market=s?MKT[s[3]]||s[3]:'';RESUMED.add(DB.current);save();renderAll();
+ await resumeCase(id)}
+// 開啟卷宗時補做：統編未取得、或財報關係人尚未帶入（例如上次查詢時資料來源連不上）
+const RESUMED=new Set();
+function needResume(c){if(!c||!c.ticker)return false;if(!c.ban)return true;const d=RPT[c.ticker];return !!(d&&d.quarters&&d.quarters.length&&!c.cps.length&&!c.rptImported)}
+function maybeResume(){const c=cur(),k=DB.current;if(!c||!c.ticker||RESUMED.has(k)||AUTO)return;if(c.ban&&!RPT[c.ticker])return;if(!needResume(c))return;RESUMED.add(k);setTimeout(()=>{if(DB.current===k&&needResume(cur()))resumeCase(cur().ticker)},50)}
+async function resumeCase(id){let c=cur();
+ if(!c.ban){setStatus('正在找統一編號…');
  let info=null;try{info=await resolveListed(id)}catch(e){}
  if(info&&info.ban){c.ban=info.ban;c.fullName=info.full;c.banSrc=info.src;c.banCands=null}
- else{const r=await banByName(c.name,info&&info.full);if(r&&r.ban){c.ban=r.ban;c.fullName=r.full;c.banCands=r.cands||null;c.banSrc=r.guess?'台灣公司資料 API 名稱搜尋（請核對是否為同一家）':'台灣公司資料 API 名稱比對'}}
+ else{const r=await banByName(c.name,info&&info.full).catch(()=>null);if(r&&r.ban){c.ban=r.ban;c.fullName=r.full;c.banCands=r.cands||null;c.banSrc=r.guess?'台灣公司資料 API 名稱搜尋（請核對是否為同一家）':'台灣公司資料 API 名稱比對'}}}
  save();renderTarget();renderMops();
  const jobs=[];
- if(c.ban)jobs.push(loadTarget(true));else msg('找不到這檔股票的統一編號（興櫃、外國企業或 ETF 常見），可在下方手動輸入統編後按「載入商工資料」。','warn');
- if(!/^00/.test(id))jobs.push(loadFin(true));else{c.fin={err:'ETF 無公司財報'};renderFin()}
- jobs.push(loadRpt());jobs.push(loadHold());jobs.push(loadBiz());
+ if(c.ban&&!c.target)jobs.push(loadTarget(true));else if(!c.ban)msg('找不到這檔股票的統一編號（興櫃、外國企業或 ETF 常見），可在下方手動輸入統編後按「載入商工資料」。','warn');
+ if(!/^00/.test(id)){if(!c.fin||c.fin.err)jobs.push(loadFin(true))}else{c.fin={err:'ETF 無公司財報'};renderFin()}
+ if(!RPT[id]||RPT[id].err==='fail')jobs.push(loadRpt());if(!c.hold)jobs.push(loadHold());if(!c.biz)jobs.push(loadBiz());
  await Promise.allSettled(jobs);setStatus('');
  if(proxyUrl()&&!(RPT[id]&&RPT[id].quarters&&RPT[id].quarters.length))await autoReport();
  setStatus('');const mopsJob=loadMopsAll();
@@ -996,13 +1005,14 @@ async function loadRpt(){const c=cur();if(!c.ticker)return;const t=c.ticker,b=da
  if(!b){RPT[t]={err:'nobase'};renderRpt();return}
  setStatus('正在讀取關係人交易資料…');
  try{const r=await fetch(b+'rpt/'+t+'.json',{cache:'no-cache'});if(r.status===404)RPT[t]={err:'none'};else{if(!r.ok)throw new Error('HTTP '+r.status);RPT[t]=await r.json();RPT[t].loadedAt=now()}}
- catch(e){RPT[t]={err:'fail',msg:e.message}}
- renderRpt()}
+ catch(e){RPT[t]={err:'fail',msg:e.name==='AbortError'?'連線逾時':e.message}}
+ if(!AUTO&&$('autoStatus').textContent==='正在讀取關係人交易資料…')setStatus('');
+ renderRpt();maybeResume()}
 function rptRowsFor(q,names){const out=[];(q.tables||[]).forEach(tb=>tb.rows.forEach(r=>{if(r.some(x=>names.some(n=>n&&x.includes(n))))out.push(`${tb.title?tb.title+'：':''}${r.join('｜')}`)}));return out.slice(0,8)}
 function roleOf(rel){return /子公司/.test(rel)?'關係人（子公司）':/關聯企業|合資/.test(rel)?'關係人（關聯企業）':/母公司|最終控制|最終母/.test(rel)?'關係人（母公司／控制者）':'關係人'}
 function fixRpPersons(c){if(!c)return 0;{const b=c.cps.length;c.cps=c.cps.filter(p=>!(isRpd(p)&&REL_PHRASE.test(nameCore(p.q))));if(c.cps.length!==b)save()}if(!c.rpPersons)return 0;let n=0;c.rpPersons=c.rpPersons.filter(pp=>{if(isPersonName(pp.name))return true;
   if(!c.cps.some(p=>normName(p.q)===normName(pp.name)))c.cps.push({q:pp.name,role:roleOf(pp.relation||''),disc:`財報以簡稱揭露：${pp.relation||''}`,ref:pp.ref||'財報附註',rows:pp.rows||[],auto:true,reg:null,flags:[]});n++;return false});if(n)save();return n}
-function importRpt(qi,withSched){const c=cur();const d=RPT[c.ticker];if(!d||!d.quarters||!d.quarters[qi])return 0;const q=d.quarters[qi];let n=0;
+function importRpt(qi,withSched){const c=cur();const d=RPT[c.ticker];if(!d||!d.quarters||!d.quarters[qi])return 0;c.rptImported=true;const q=d.quarters[qi];let n=0;
  const has=nm=>c.cps.some(p=>normName(p.q)===normName(nm)||(p.reg&&normName(p.reg.name)===normName(nm)));
  c.rpPersons=c.rpPersons||[];
  q.parties.forEach(pt=>{const ty=partyType(pt.name);const rows=rptRowsFor(q,[pt.name,pt.alias]);
