@@ -89,6 +89,8 @@ tr.da-row td{background:#fbf3fd}tr.da-row td:first-child{box-shadow:inset 5px 0 
 td.redc,td.ylwc{cursor:help}td .wi{font-size:11px;margin-right:3px}
 .rptx{margin-top:4px;font-size:12.5px;background:#eef5ff;border:1px solid #bcd4f6;border-radius:6px;padding:3px 8px}.rptx summary{cursor:pointer;color:#1565c0;font-weight:700}.rptx ul{margin:2px 0;padding-left:18px}
 .cands{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.cands button{text-align:left}.fzn{font-size:12.5px;background:#fff8e1;border:1px solid #f0d27a;border-radius:6px;padding:3px 7px;margin-bottom:4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b5e20;color:#fff;padding:10px 18px;border-radius:8px;z-index:999;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3);display:none;max-width:90vw}.toast.warn{background:#8a5a00}
+.lastact{font-size:12px;color:#1b5e20;margin-top:4px;line-height:1.4}
 .tg{display:inline-block;padding:0 6px;border-radius:8px;font-size:12px;font-weight:700;color:#fff;background:#e0a800}.tg.hi{background:#c62828}
 td.redc{background:#fdd!important;color:#b71c1c;font-weight:700;box-shadow:inset 0 0 0 2px #e57373}td.ylwc{background:#fff4cc!important;font-weight:700;box-shadow:inset 0 0 0 2px #e0b100}
 .disc{margin:6px 16px 0;padding:7px 12px;border:1px solid #e0b100;border-left:5px solid #c62828;background:#fff8e1;border-radius:6px;font-size:13px;line-height:1.6}
@@ -350,7 +352,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.10.13', BUILT='2026-12-02';
+const VERSION='v0.10.14', BUILT='2026-12-02';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -547,6 +549,7 @@ function applyDirAddr(c){if(!c)return;const D=[...dirCos(c).values()].filter(d=>
   p.dirAddr.sort((x,y)=>(x.lv==='同址'?0:1)-(y.lv==='同址'?0:1))})}
 function daBadge(p){if(!p.dirAddr||!p.dirAddr.length)return'';const z=p.dirAddr.some(x=>x.lv==='同址');return`<span class="dab ${z?'z':''}">⚠ 與董監事企業${z?'同址':'同棟'}（${p.dirAddr.length}）</span>`}
 let CPS_HOVER=false,CPS_PEND=false;
+function toast(t,kind){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el)}el.className='toast '+(kind||'');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',4500)}
 function renderCps(){if(CPS_HOVER){CPS_PEND=true;return}CPS_PEND=false;renderCpsNow()}
 /* 財報附註中該關係人的交易內容 */
 const RP_DIR={'營業收入':'本公司（合併為本集團）向該關係人取得的收入','進貨':'本公司向該關係人進貨／購入','應收關係人款項':'該關係人尚未付給本公司的款項（期末餘額）','應付關係人款項':'本公司尚未付給該關係人的款項（期末餘額）','預付款項':'本公司預先付給該關係人的款項',
@@ -579,14 +582,20 @@ function renderCpsNow(){scheduleOv();const c=cur();fixRpPersons(c);applyDirAddr(
   const regHtml=p.err?`<span class="flag f-bad">${esc(p.err)}</span>${(p.cands||[]).length?`<div class="cands">${p.cands.map(x=>`<button class="ghost sm" data-pick="${i}:${x.ban}">${esc(x.name)}<span class="sub">（${esc(x.ban)}${x.status?'・'+esc(x.status):''}）</span></button>`).join('')}</div>`:''}`:r?`${p.fz?`<div class="fzn">🔎 ${esc(p.fz.how)}${p.fz.cands&&p.fz.cands.length>1?`<details><summary>其他候選</summary>${p.fz.cands.filter(x=>x.ban!==p.ban).map(x=>`<button class="ghost sm" data-pick="${i}:${x.ban}">${esc(x.name)}（${esc(x.ban)}）</button>`).join('')}</details>`:''}</div>`:''}<b>${esc(r.name)}</b>（${esc(p.ban)}）<br>${esc(r.status)}・代表人 ${esc(r.rep)}<br><span class="sub">${esc(r.addr)}</span><br><span class="sub">董監事 ${r.dirs.length} 人・設立 ${esc(r.est)}・查詢 ${esc(p.at)}</span>${p.pcc!=null?`<br><span class="sub">政府採購公告 ${esc(p.pcc)} 筆</span>`:''}${p.expanded?`<br><span class="sub">集團擴展：${Object.values(c.grp||{}).filter(g=>g.via.some(v=>v.from===p.ban)).length} 家${p.addrCrowded?`；同址公司 ${p.addrCrowded} 家過多（商務中心？）略過`:''}${p.fundCrowded?'；'+esc(p.fundCrowded.join('、'))+' 投資過多略過':''}${p.nameCrowded?'；'+esc(p.nameCrowded.join('、')):''}</span>`:''}`:'<span class="sub">未核對</span>';
   const fl=(p.flags||[]).map((f,j)=>`<div><span class="flag ${f.lv==='bad'?'f-bad':f.lv==='hit'?'f-hit':'f-info'}">${f.col==='fact'?'登記事實':'待確認'}</span>${esc(f.text)} <button class="ghost sm" data-add="${i}:${j}">→${f.col==='fact'?'已確認事實':'尚缺證據'}</button></div>`).join('')||(r?'<span class="flag f-ok">未發現登記重疊</span>':'');
   return`<tr class="${(p.dirAddr||[]).length?'da-row':''}"><td data-l="交易對手">${esc(p.q)}${daBadge(p)}</td><td data-l="附註身分">${esc(p.role)}<br><span class="sub">${esc(p.disc)} ${p.ref?'｜'+esc(p.ref):''}</span>${isRpd(p)?rpTxHtml(rpTx(c,p.reg?p.reg.name:p.q)||rpTx(c,p.q)):''}</td><td data-l="商工登記">${regHtml}</td><td data-l="登記重疊">${fl}</td>
-  <td data-l="操作"><button class="ghost sm" data-chk="${i}">核對</button> ${r?`<button class="ghost sm" data-exp="${i}">擴展集團</button>`:''} <button class="ghost sm" data-del="${i}">刪除</button></td></tr>`}).join('');
+  <td data-l="操作">${r&&p.fz&&!p.confirmed?`<button class="sm" data-ok="${i}" title="確認財報寫的就是這家公司，並自動擴展集團、納入關係圖分析">✓ 確認是同一家</button> `:''}${p.confirmed?'<div class="lastact">✓ 已確認同一家</div>':''}<button class="ghost sm" data-chk="${i}" title="重新查商工登記，並比對與標的公司的地址、董監事重疊">核對</button> ${r?`<button class="ghost sm" data-exp="${i}" title="從這家公司找出同集團企業：它擔任法人董監事的公司、同門牌公司、代表人同名的公司">擴展集團</button>`:''} <button class="ghost sm" data-del="${i}">刪除</button>${p.lastAct?`<div class="lastact">${esc(p.lastAct)}</div>`:''}</td></tr>`}).join('');
  scheduleGraph();
  tb.querySelectorAll('[data-pick]').forEach(b=>b.onclick=async()=>{const[i,ban]=b.dataset.pick.split(':');const p=c.cps[+i];b.disabled=true;b.textContent='查詢中…';
   try{const r=await companyGet('/show/'+ban);p.ban=ban;p.reg=summary(r&&r.data);p.at=now();p.err='';const cands=p.cands||(p.fz&&p.fz.cands)||[];p.cands=null;p.fz={core:nameCore(p.q),how:`由使用者從 ${cands.length} 家候選中選定「${p.reg?p.reg.name:ban}」`,guess:false,cands};
    p.flags=c.target?compare(tgt(),c.ban,p.reg,ban):[];p.flags.unshift({lv:'info',col:'gap',text:`財報只寫「${p.q}」，${p.fz.how}`})}catch(e){p.err='查詢失敗：'+e.message}
   save();renderCpsNow();scheduleGraph()});
- tb.querySelectorAll('[data-chk]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='核對中…';await checkCp(+b.dataset.chk);renderCpsNow()});
- tb.querySelectorAll('[data-exp]').forEach(b=>b.onclick=async()=>{b.disabled=true;const n=await expandCp(+b.dataset.exp);$('cpStatus').textContent=`新增集團企業 ${n} 家`;renderCpsNow()});
+ tb.querySelectorAll('[data-chk]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.chk,p=c.cps[i];const before=JSON.stringify([p.ban,p.err,(p.flags||[]).map(f=>f.text)]);const keep=p.confirmed;b.disabled=true;b.textContent='核對中…';
+  await checkCp(i);const q=c.cps[i];if(keep&&q.reg){q.confirmed=keep;q.flags=(q.flags||[]).filter(f=>!/^財報只寫/.test(f.text));q.flags.unshift({lv:'hit',col:'fact',text:`使用者已確認：財報的「${q.q}」即 ${q.reg.name}（${q.ban}）`})}
+  const same=JSON.stringify([q.ban,q.err,(q.flags||[]).map(f=>f.text)])===before;q.lastAct=`${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})} 重新核對完成：${q.reg?(same?'結果與上次相同':'結果已更新'):(q.err||'查無')}`;toast(`${q.reg?q.reg.name:q.q}：${q.lastAct}`,q.reg?'':'warn');save();renderCpsNow();scheduleGraph()});
+ tb.querySelectorAll('[data-exp]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.exp,p=c.cps[i];b.disabled=true;b.textContent='擴展中…';p.expanded=null;const n=await expandCp(i);const tot=Object.values(c.grp||{}).filter(g=>g.via.some(v=>v.from===p.ban)).length;
+  p.lastAct=`${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})} 擴展完成：新增 ${n} 家，由此公司找到的集團企業共 ${tot} 家`;toast(`${p.reg?p.reg.name:p.q}：${p.lastAct}`);save();renderCpsNow();scheduleGraph()});
+ tb.querySelectorAll('[data-ok]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.ok,p=c.cps[i];b.disabled=true;b.textContent='確認中…';p.confirmed=now();
+  p.flags=(p.flags||[]).filter(f=>!/^財報只寫/.test(f.text)&&!f.mis);p.flags.unshift({lv:'hit',col:'fact',text:`使用者已確認：財報的「${p.q}」即 ${p.reg.name}（${p.ban}）`});
+  p.expanded=null;const n=await expandCp(i);p.lastAct=`${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})} 已確認並擴展集團：新增 ${n} 家，已納入關係圖分析`;toast(`${p.reg.name}：${p.lastAct}`);save();renderCpsNow();scheduleGraph()});
  tb.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const i=+b.dataset.del;const [rm]=c.cps.splice(i,1);(c.cpTrash=c.cpTrash||[]).push({p:rm,i,at:now()});if(c.cpTrash.length>30)c.cpTrash.shift();save();renderCpsNow();renderToc();scheduleGraph()});
  {const u=$('btnCpUndo');const n=(c.cpTrash||[]).length;u.style.display=n?'':'none';u.textContent=`↶ 復原刪除（${n}）`;u.title=n?'復原最近刪除的：'+c.cpTrash[n-1].p.q:''}
  tb.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const[i,j]=b.dataset.add.split(':').map(Number);const p=c.cps[i],f=p.flags[j];
@@ -673,6 +682,7 @@ async function checkCp(i){const c=cur();const p=c.cps[i];p.err='';$('cpStatus').
   else{p.ban=ban;const r=await companyGet('/show/'+ban);p.reg=summary(r&&r.data);p.at=now();
    p.flags=c.target?compare(tgt(),c.ban,p.reg,ban):[{lv:'info',col:'gap',text:'尚未載入標的公司資料，無法比對重疊'}];
    if(p.fz)p.flags.unshift({lv:p.fz.guess?'hit':'info',col:'gap',text:`財報只寫「${p.q}」，${p.fz.how}；請確認是否為同一家公司`});
+   if(p.fz&&/清算|註銷|解散|撤銷|廢止/.test((p.disc||'')+(p.role||''))&&/核准設立/.test(p.reg.status||'')){p.fz.guess=true;p.flags.unshift({lv:'hit',col:'gap',mis:true,text:`財報註明這家公司已清算／註銷，但比對到的「${p.reg.name}」仍為核准設立，很可能不是同一家；請改選其他候選或刪除`})}
    pccGet('/searchbycompanyid?query='+ban).then(pr=>{p.pcc=pr.total_records??null;save()}).catch(()=>{p.pcc=null})}}
  catch(err){p.err='查詢失敗：'+err.message}
  $('cpStatus').textContent='';save();renderCps()}
