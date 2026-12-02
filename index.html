@@ -357,7 +357,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.11.4', BUILT='2026-12-02';
+const VERSION='v0.11.5', BUILT='2026-12-02';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -461,6 +461,22 @@ function addPeriod(label){const c=cur();const prev=c.periods[c.periods.length-1]
 const period=()=>{const c=cur();return c&&c.periods.find(p=>p.id===c.pid)};
 function addItem(col,text,src){const p=period();if(!p||!text.trim())return;p.cols[col].push({id:uid(),text:text.trim(),src:src||'',at:now()});save();renderCols()}
 
+// 同一檔股票只留一個卷宗：把重複的合併（四欄紀錄、交易對手都保留），合併前先備份
+function dedupeCases(){const by={};Object.values(DB.cases).forEach(c=>{const t=(c.ticker||'').trim();if(t)(by[t]=by[t]||[]).push(c)});
+ const dup=Object.values(by).filter(a=>a.length>1);if(!dup.length)return 0;
+ try{localStorage.setItem(KEY+'.backup-dedupe',JSON.stringify({at:now(),cases:DB.cases}))}catch(e){}
+ const nItems=c=>(c.periods||[]).reduce((a,p)=>a+Object.values(p.cols||{}).reduce((x,L)=>x+(L||[]).length,0)+Object.values(p.checks||{}).filter(k=>k&&(k.note||k.status!=='待查')).length,0);
+ const score=c=>(c.cps||[]).length*10+nItems(c)*20+(c.target?5:0)+(c.ban?1:0);
+ const key=p=>String((p.reg&&p.reg.name)||p.q||'').replace(/\s/g,'');let merged=0;
+ dup.forEach(arr=>{arr.sort((a,b)=>score(b)-score(a));const m=arr[0];m.cps=m.cps||[];m.periods=m.periods||[];
+  arr.slice(1).forEach(o=>{
+   (o.periods||[]).forEach(p=>{const has=Object.values(p.cols||{}).some(L=>L&&L.length)||Object.values(p.checks||{}).some(k=>k&&(k.note||k.status!=='待查'));if(has&&!m.periods.some(x=>x.id===p.id))m.periods.push(p)});
+   const ks=new Set(m.cps.map(key));(o.cps||[]).forEach(p=>{if(!ks.has(key(p))){m.cps.push(p);ks.add(key(p))}});
+   if(o.rpPersons){m.rpPersons=m.rpPersons||[];o.rpPersons.forEach(x=>{if(!m.rpPersons.some(y=>y.name===x.name))m.rpPersons.push(x)})}
+   Object.keys(o).forEach(k=>{if(['id','periods','cps','rpPersons','pid','created'].includes(k))return;if((m[k]==null||m[k]===''||(Array.isArray(m[k])&&!m[k].length))&&o[k]!=null&&o[k]!=='')m[k]=o[k]});
+   if(DB.current===o.id)DB.current=m.id;delete DB.cases[o.id];merged++});
+  if(!m.periods.some(p=>p.id===m.pid))m.pid=(m.periods[m.periods.length-1]||{}).id||null});
+ save();return merged}
 /* ---------- rendering ---------- */
 function renderToc(){const ids=Object.keys(DB.cases);
  $('toc').innerHTML=ids.length?ids.map(id=>{const c=DB.cases[id];return`<li><button data-id="${id}" class="${id===DB.current?'on':''}">${esc(c.ticker||'—')}　${esc(c.name||'未命名標的')}<br><span class="sub">${c.periods.length} 期紀錄・${c.cps.length} 個交易對手</span></button></li>`}).join(''):'<li class="sub">尚無紀錄</li>';
@@ -742,7 +758,7 @@ $('btnMdFile').onclick=()=>{const c=cur();download(`${c.ticker||'標的'}_${peri
 $('btnExport').onclick=()=>download(`投資理由紀錄_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:'itv',version:VERSION,exported:now(),cases:DB.cases},null,1),'application/json');
 $('btnImport').onclick=()=>$('fileImport').click();
 $('fileImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.cases)throw new Error('不是本工具的匯出檔');
- let n=0;Object.values(d.cases).forEach(c=>{let id=c.id||uid();if(DB.cases[id])id=uid();c.id=id;DB.cases[id]=c;n++});save();renderAll();msg(`已匯入 ${n} 個標的（同名不覆蓋，另存一份）。`)}
+ let n=0;Object.values(d.cases).forEach(c=>{let id=c.id||uid();if(DB.cases[id])id=uid();c.id=id;DB.cases[id]=c;n++});const mg=dedupeCases();save();renderAll();msg(`已匯入 ${n} 個標的${mg?`，其中 ${mg} 個與既有卷宗是同一檔股票，已合併`:''}（不覆蓋既有資料）。`)}
  catch(err){msg('匯入失敗：'+esc(err.message),'err')}e.target.value=''};
 $('btnNew').onclick=newCase;
 $('btnSettings').onclick=()=>{const s=DB.settings;dialog(`<h2>設定</h2>
@@ -819,6 +835,7 @@ async function banByName(short,full){ // 後備：台灣公司資料 API
  return null}
 async function pickStock(id){const s=(STOCKS||[]).find(x=>x[0]===id);$('stkList').style.display='none';$('stkQ').value='';
  let c=cur();
+ {const ex=Object.values(DB.cases).find(x=>x.ticker===id&&x.id!==DB.current);if(ex){DB.current=ex.id;save();renderAll();toast(`${id} 已有卷宗，已切換過去（不另開新卷宗）`);return}}
  if(c.ticker&&c.ticker!==id){ // 已有其他標的：開新卷宗，避免覆蓋
   newCase(true);c=cur()}
  c.ticker=id;c.name=s?s[1]:id;c.industry=s?s[2]:'';c.market=s?MKT[s[3]]||s[3]:'';RESUMED.add(DB.current);save();renderAll();
@@ -1997,6 +2014,7 @@ function renderOverview(){const box=$('ovBox');if(!box)return;const c=cur();rend
 let ovTimer=null;function scheduleOv(){clearTimeout(ovTimer);ovTimer=setTimeout(()=>{renderOverview();renderCoStrip()},120)}
 
 showTab(TAB);
+{const n=dedupeCases();if(n)setTimeout(()=>msg(`卷宗目錄有重複的股票，已合併 ${n} 個重複卷宗（四欄紀錄與交易對手都保留在同一個卷宗）。合併前的資料已備份在這台電腦的瀏覽器。`,'info'),300)}
 renderAll();
 $('discMore').onclick=e=>{e.preventDefault();showDisc()};try{if(localStorage.getItem('itv.discAck')!=='1')setTimeout(()=>showDisc(true),400)}catch(e){}
 }
