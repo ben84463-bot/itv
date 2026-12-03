@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>投資理由逐季驗證台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>try{var _s=JSON.parse(localStorage.getItem("itv.v1")||"{}").settings||{};if(_s.ui!=="classic")document.documentElement.classList.add("pro")}catch(e){document.documentElement.classList.add("pro")}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <style>
 /* VOICE: 卷宗式、冷靜、證據導向（寧可空白，不可捏造）
@@ -180,6 +181,116 @@ main section.step+section.step{border-top:1px solid var(--line)}
 @media(max-width:760px){aside{order:2;border-top:1px solid var(--line)}}
 @media(max-width:600px){.cnts{grid-template-columns:repeat(2,minmax(0,1fr))}.costrip .tk{font-size:26px}.costrip .nm{font-size:20px}.hbtn{margin-left:0}}
 @media print{aside,header button,.noprint,header .stkwrap{display:none}section.step[hidden]{display:block!important}.wrap{grid-template-columns:1fr}}
+
+/* ===== v0.12 專業介面（html.pro）：深色指揮列＋淺色工作區；只改外觀，不動功能 ===== */
+html.pro{color-scheme:light;
+ --bg:#ffffff;--ink:#0f172a;--mute:#5b6577;--plane:#f1f4f8;--line:#dfe4ec;--accent:#0b6bcb;
+ --ops:#0a0f1c;--ops2:#111a2e;--ops3:#1a2540;--opsLine:#24314f;--opsInk:#e6edf7;--opsMute:#8a97b0;--cyan:#22d3ee;--amber:#f5b301;
+ --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+html.pro body{background:#eef1f5;font-size:15.5px;letter-spacing:.01em}
+html.pro ::selection{background:#bae6fd}
+/* 頂部指揮列 */
+html.pro header{background:linear-gradient(180deg,var(--ops) 0%,var(--ops2) 100%);border-bottom:1px solid #000;color:var(--opsInk);padding:14px max(3vw,16px);box-shadow:0 1px 0 rgba(34,211,238,.35),0 6px 24px rgba(2,6,23,.35)}
+html.pro header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan) 20%,var(--cyan) 80%,transparent);opacity:.55}
+html.pro .brand h1{font-size:20px;letter-spacing:.06em;color:#fff;display:flex;align-items:center;gap:10px}
+html.pro .brand h1::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--cyan);box-shadow:0 0 10px var(--cyan),0 0 2px #fff}
+html.pro .brand .sub{font-family:var(--mono);color:var(--opsMute);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+html.pro .brand .sub::before{content:"DUE-DILIGENCE CONSOLE · ";color:var(--cyan)}
+html.pro header .stkwrap input{background:rgba(255,255,255,.06);color:#fff;border:1px solid var(--opsLine);border-radius:10px;font-size:16px;padding:10px 14px 10px 40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%238a97b0' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M13 13l4 4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:13px 50%}
+html.pro header .stkwrap input::placeholder{color:#7d8aa5}
+html.pro header .stkwrap input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.18);outline:none}
+html.pro header .stklist{background:#fff;border-color:var(--line);color:var(--ink)}
+html.pro header button.ghost{color:var(--opsInk);border-color:var(--opsLine);background:rgba(255,255,255,.04)}
+html.pro header button.ghost:hover{border-color:var(--cyan);color:#fff}
+html.pro header #stkNote{color:var(--opsMute)}
+/* 使用提醒：機密標示條 */
+html.pro .disc{margin:0;border:0;border-radius:0;border-bottom:1px solid #e7d7a6;background:repeating-linear-gradient(135deg,#fff8e1 0 14px,#fff4d1 14px 28px);padding:6px max(3vw,16px);font-size:12.5px;color:#4a3b10}
+html.pro .disc>b:first-child{font-family:var(--mono);background:#111;color:var(--amber);padding:1px 8px;border-radius:3px;letter-spacing:.08em;margin-right:4px}
+/* 側欄：卷宗目錄 */
+html.pro .wrap{max-width:1600px}
+html.pro aside{background:var(--ops2);color:var(--opsInk);border-right:1px solid #000;min-height:calc(100vh - 110px)}
+html.pro aside h2{font-family:var(--mono);font-size:12px;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase;font-weight:600}
+html.pro aside h2::after{content:" / CASE FILES";color:var(--opsMute)}
+html.pro aside .sub{color:var(--opsMute)}
+html.pro .toclist li button{color:var(--opsInk);border-bottom:1px solid var(--opsLine);border-left:3px solid transparent;padding:9px 8px;transition:background .15s}
+html.pro .toclist li button:hover{background:var(--ops3)}
+html.pro .toclist li button.on{background:linear-gradient(90deg,rgba(34,211,238,.16),transparent);border-left-color:var(--cyan);color:#fff}
+html.pro .toclist li button .sub,html.pro .toclist li button small{color:var(--opsMute)}
+html.pro aside button.ghost{color:var(--opsInk);border-color:var(--opsLine);background:rgba(255,255,255,.04)}html.pro aside button.ghost:hover:not(:disabled){color:#fff;background:var(--ops3)}
+html.pro aside button.ghost:hover{border-color:var(--cyan)}
+/* 標的列 */
+html.pro main{padding:18px max(2.4vw,16px) 60px}
+html.pro .costrip{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:6px;box-shadow:0 1px 2px rgba(15,23,42,.05);position:relative;overflow:hidden}
+html.pro .costrip::before{content:"TARGET";position:absolute;top:8px;right:14px;font:600 10px/1 var(--mono);letter-spacing:.25em;color:#94a3b8}
+html.pro .costrip::after{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--cyan),var(--accent))}
+html.pro .costrip .tk{font-family:var(--mono);font-weight:600;letter-spacing:.02em;color:var(--ink)}
+html.pro .costrip .meta{font-family:inherit}
+html.pro .costrip .chip{border-color:#c7d2e2;color:#334155;background:#f8fafc;font-weight:500}
+html.pro .status{font-family:var(--mono);font-size:12.5px;color:var(--accent)}
+/* 分頁 */
+html.pro .tabs{background:#eef1f5;border-bottom:1px solid #cfd6e1;counter-reset:tb;padding-top:4px}
+html.pro .tabs button{counter-increment:tb;font-size:15px;color:#64748b;padding:12px 18px}
+html.pro .tabs button::before{content:counter(tb,decimal-leading-zero);font:500 11px var(--mono);color:#94a3b8;margin-right:7px;letter-spacing:.05em}
+html.pro .tabs button:hover{color:var(--ink)}
+html.pro .tabs button.on{color:var(--ink);border-bottom:3px solid var(--accent);background:linear-gradient(180deg,transparent 60%,rgba(11,107,203,.06))}
+html.pro .tabs button.on::before{color:var(--accent)}
+/* 區塊面板 */
+html.pro main section.step{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px 22px;margin:12px 0;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+html.pro main section.step>h2{font-size:17px;letter-spacing:.03em;display:flex;align-items:center;gap:10px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+html.pro main section.step>h2::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--accent)}
+html.pro h3{letter-spacing:.02em}
+/* 按鈕與輸入 */
+:where(html.pro) button{border-radius:8px;background:#0f172a;border-color:#0f172a;transition:background .15s,border-color .15s,box-shadow .15s}
+:where(html.pro) button:not(.ghost):hover:not(:disabled){background:#1e293b}
+:where(html.pro) button.ghost{background:#fff;color:#1e293b;border-color:#cbd5e1}
+:where(html.pro) button.ghost:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:#f8fbff}
+html.pro input,html.pro select,html.pro textarea{border-radius:8px;border-color:#cbd5e1}
+html.pro input:focus,html.pro select:focus,html.pro textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(11,107,203,.14);outline:none}
+html.pro .chk input{accent-color:var(--accent)}
+/* 表格 */
+html.pro th{font-size:12px;letter-spacing:.06em;color:#64748b;font-weight:600;background:#f8fafc;border-bottom:1px solid #cbd5e1}
+html.pro tbody tr:hover>td{background:#f5f9ff}
+html.pro .num,html.pro table.fin td{font-family:var(--mono);font-size:13.5px}
+html.pro .card,html.pro .col{border-radius:10px;border:1px solid var(--line)}
+html.pro .msg{border-radius:8px}
+html.pro .kpis>div{background:#fff;border-radius:10px}
+html.pro .kpis b{font-family:var(--mono)}
+html.pro .watch .w{border-radius:8px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+html.pro .dlg{background:rgba(2,6,23,.6);backdrop-filter:blur(3px)}
+html.pro .dlg>div{border-radius:12px;box-shadow:0 20px 60px rgba(2,6,23,.45);border-top:3px solid var(--cyan)}
+html.pro .toast{border-radius:10px;font-family:inherit;box-shadow:0 10px 30px rgba(2,6,23,.35)}
+html.pro #gLayers{background:#0f172a!important;color:var(--opsInk);border-radius:10px!important}
+html.pro #gLayers b{font-family:var(--mono);letter-spacing:.15em;color:var(--cyan);font-size:11px!important}
+html.pro #gLayers .chk{color:#cbd5e1}
+html.pro #gLayers .sub{color:#94a3b8}
+html.pro #gLayers button.ghost{background:transparent;color:#e2e8f0;border-color:#334155}
+html.pro #gLayers button.ghost:hover{border-color:var(--cyan);color:#fff}
+/* 關係圖：深色作戰板 */
+html.pro .gbox{background:#0b1220;background-image:linear-gradient(rgba(34,211,238,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.06) 1px,transparent 1px),radial-gradient(ellipse at center,#111c33 0%,#0b1220 70%);background-size:40px 40px,40px 40px,100% 100%;border:1px solid #1e2a44;border-radius:12px;box-shadow:inset 0 0 60px rgba(0,0,0,.5)}
+html.pro .gbox::before,html.pro .gbox::after{content:"";position:absolute;width:22px;height:22px;border:2px solid var(--cyan);opacity:.7;z-index:1;pointer-events:none}
+html.pro .gbox::before{left:8px;bottom:8px;border-right:0;border-top:0}
+html.pro .gbox::after{right:8px;bottom:8px;border-left:0;border-top:0}
+html.pro .gbox svg rect.bg{fill:transparent}
+html.pro .gbox svg text.lab{fill:#e6edf7;stroke:#0b1220}
+html.pro .gbox svg .llab text{fill:#9fb0cc;stroke:#0b1220}
+html.pro .gbox svg text.btitle{stroke:#0b1220}
+html.pro .gbox svg text.tag{fill:#ffd54f}
+html.pro .gbox svg .lnk{filter:brightness(1.55) saturate(1.15)}
+html.pro .gbox svg circle.shape[fill="#141414"],html.pro .gbox svg circle.shape[fill="#111"],html.pro .gbox svg circle.shape[fill="#000"]{fill:#f8fafc;filter:drop-shadow(0 0 8px rgba(34,211,238,.85))}
+html.pro .gbox svg rect.frame{filter:drop-shadow(0 0 6px rgba(0,0,0,.4))}
+html.pro .gzoom button{background:rgba(15,23,42,.85);color:#e2e8f0;border:1px solid #334155;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+html.pro .gzoom button:hover{border-color:var(--cyan);color:#fff}
+html.pro .gbusy{background:rgba(11,18,32,.88);color:#e2e8f0}
+html.pro .gbusy .spin{border-color:#1e293b;border-top-color:var(--cyan)}
+html.pro .tip{background:rgba(10,15,28,.96);border:1px solid #24314f;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+html.pro .tip b{color:var(--cyan)}
+html.pro .gtool{background:#0f172a;color:#e2e8f0;border-color:#334155}
+html.pro .gtool button.ghost{background:transparent;color:#e2e8f0;border-color:#334155}
+html.pro .gbox.fs{border-radius:0}
+html.pro .fintip{background:rgba(10,15,28,.97);border:1px solid #24314f}
+/* 列印、匯出時回到淺色，避免浪費墨水 */
+@media print{html.pro body{background:#fff}html.pro header,html.pro aside{background:#fff!important;color:#000}html.pro .gbox{background:#fff!important;box-shadow:none}html.pro .gbox svg rect.bg{fill:#fff}html.pro .gbox svg text.lab{fill:#141414;stroke:#fff}html.pro .gbox svg .llab text{fill:#3a3a37;stroke:#fff}html.pro .gbox svg .lnk{filter:none}html.pro .gbox::before,html.pro .gbox::after{display:none}html.pro main section.step{box-shadow:none;border:0}}
+body.printgraph .gbox{background:#fff!important}
 </style>
 </head>
 <body>
@@ -191,6 +302,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
       <div class="stklist" id="stkList"></div>
     </div>
     <div class="row noprint hbtn">
+      <button class="ghost sm" id="btnUi" title="切換介面風格（只改外觀，功能不變）">介面：專業</button>
       <button class="ghost sm" id="btnSettings">設定</button>
       <button class="ghost sm" id="btnHelp">說明</button>
     </div>
@@ -265,16 +377,26 @@ main section.step+section.step{border-top:1px solid var(--line)}
   <section class="step" id="s3g" data-tab="rel">
     <h2>關係圖</h2>
     <div class="sub">依財報關係人、商工核對、官方持股與集團擴展自動畫出。紅色是有登記事實重疊，黃色是同名或新設立等待確認事項，灰色虛線是商工查無。可拖曳節點、滾輪縮放；點節點會只亮出它的關係。</div>
+    <div class="row noprint" id="gLayers" style="margin-top:6px;padding:6px 10px;background:#f4f1ea;border-radius:8px;align-items:center;gap:4px 12px">
+      <b style="font-size:13px">疊加圖層</b>
+      <label class="chk" title="財報揭露的交易對手、財報揭露的自然人關係人，以及與標的公司的交易連線"><input type="checkbox" id="gLTx" checked> 關係人交易</label>
+      <label class="chk" title="集團擴展找到的公司、法人股東／法人董監事、官方持股、同址／同門牌、同名連線，以及疑似同集團框"><input type="checkbox" id="gLGrp" checked> 關係企業／疑似同集團</label>
+      <label class="chk" title="各公司的董監事、代表人、經理人（自然人）"><input type="checkbox" id="gLPpl" checked> 董監事／經理人</label>
+      <label class="chk" title="政治獻金受贈者與捐獻連線"><input type="checkbox" id="gDon"> 政治獻金</label>
+      <label class="chk" title="節點上的採購標示與滑鼠提示"><input type="checkbox" id="gPcc"> 政府採購</label>
+      <label class="chk" title="shioaji-data 的業務關係線索（客戶、供應商等）"><input type="checkbox" id="gBiz" checked> 業務關係線索</label>
+      <button class="ghost sm" id="gLAll">全選</button><button class="ghost sm" id="gLNone" title="只留下標的公司，再自己勾要疊加的圖層">全部取消</button>
+      <span class="sub" id="gLInfo"></span>
+    </div>
     <div class="row noprint" style="margin-top:6px">
       <label class="chk"><input type="checkbox" id="gFocus">只顯示留意路徑</label><label class="chk" title="名稱與連線文字不截斷"><input type="checkbox" id="gFull"> 完整顯示文字</label><label class="chk" title="其他節點變淡"><input type="checkbox" id="gRpd"> 凸顯財報揭露關係人</label><label class="chk" title="有政府採購紀錄的企業加咖啡色框，其他節點變淡；所屬的疑似同集團框也會標示"><input type="checkbox" id="gPccHi"> 凸顯有採購紀錄的集團企業</label><span class="sub" id="gPccInfo" style="color:#5d4037;font-weight:600"></span><span class="sub" id="gFocusInfo"></span>
       <label class="chk"><input type="checkbox" id="gAll">顯示全部董監事</label>
-      <label class="chk"><input type="checkbox" id="gBiz" checked>顯示業務關係線索</label>
       <label class="chk">拖曳方式<select id="gDrag" style="min-height:36px"><option value="one">只移動單一節點（框會跟著調整）</option><option value="nbr">連同相連節點</option><option value="group">同群組一起移動</option></select></label>
       <label class="chk">節點大小<input type="range" id="gScale" min="0.5" max="2.5" step="0.05" value="1" style="width:110px"></label>
       <label class="chk" title="把密集的節點推開">節點間距<input type="range" id="gSpread" min="0.6" max="4" step="0.1" value="1" style="width:110px"></label>
       <label class="chk">文字大小<input type="range" id="gFont" min="0.7" max="2" step="0.05" value="1" style="width:110px"></label>
       <span class="gsel"><button class="ghost sm" id="gSelAll">全部選取</button><button class="ghost sm" id="gDelSel" disabled>刪除選取</button><button class="ghost sm" id="gDelAll">全部刪除</button><button class="ghost sm" id="gRestore" style="display:none">還原已刪除</button><span class="sub" id="gSelInfo"></span></span>
-      <label class="chk"><input type="checkbox" id="gDon"> 顯示政治獻金</label><label class="chk"><input type="checkbox" id="gPcc"> 顯示政府採購</label><button class="ghost sm" id="gPccRe" title="重新查詢政府採購（標的、財報關係人、疑似同集團）">重新查詢採購</button><button class="ghost sm" id="gDonRe" title="重新比對政治獻金">重新比對獻金</button>
+      <button class="ghost sm" id="gPccRe" title="重新查詢政府採購（標的、財報關係人、疑似同集團）">重新查詢採購</button><button class="ghost sm" id="gDonRe" title="重新比對政治獻金">重新比對獻金</button>
       <button class="sm" id="gSpreadOut" title="加大間距、解除固定並重新排列">一鍵拉開</button>
       <button class="ghost sm" id="gRelayout">重新排列</button>
       <button class="ghost sm" id="gResetSize">大小與框框全部重設</button>
@@ -357,7 +479,7 @@ main section.step+section.step{border-top:1px solid var(--line)}
 
 <script>
 {
-const VERSION='v0.11.5', BUILT='2026-12-02';
+const VERSION='v0.12.0', BUILT='2026-12-03';
 document.getElementById('ver').textContent=VERSION+'・'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -1656,7 +1778,26 @@ function gp(){const c=cur();c.gp=c.gp||{};const g=c.gp;g.ns=g.ns||{};g.box=g.box
 function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML='<p class="sub">關係圖元件（d3）載入失敗，請確認網路可連到 cdnjs.cloudflare.com。</p>';return}
  const full=buildGraph();renderWatch(full);const svg=d3.select(svgEl);svg.selectAll('*').remove();if(SIM)SIM.stop();$('gTool').style.display='none';
  if(!full){svg.append('text').attr('x',20).attr('y',30).attr('fill','#5d5d58').text('載入標的公司並加入交易對手後，關係圖會出現在這裡。');return}
- const P=gp();$('gRpd').checked=!!P.rpdHi;$('gPccHi').checked=!!P.pccHi;const PH=!!P.pccHi;$('gFull').checked=!!P.fullText;const FT=!!P.fullText;$('gScale').value=P.scale;$('gFont').value=P.font;$('gSpread').value=P.spread;$('gDrag').value=P.drag3;const SP=P.spread;
+ const P=gp();
+ // 疊加圖層：關閉的圖層把節點與連線拿掉（只影響畫面，不刪資料）
+ {const LY=P.lay||(P.lay={tx:true,grp:true,ppl:true});$('gLTx').checked=LY.tx!==false;$('gLGrp').checked=LY.grp!==false;$('gLPpl').checked=LY.ppl!==false;$('gDon').checked=LY.don!==false&&DB.settings.donOn!==false;$('gPcc').checked=LY.pcc!==false&&DB.settings.pccOn!==false;
+  const offTx=LY.tx===false,offGrp=LY.grp===false,offPpl=LY.ppl===false,DON=$('gDon').checked;
+  if(!DON){full.links=full.links.filter(l=>l.type!=='don');full.nodes=full.nodes.filter(n=>n.kind!=='pol');full.nodes.forEach(n=>{delete n.don;delete n.donClu;delete n.donName});full.groups.forEach(g=>{delete g.don})}
+  if(!$('gPcc').checked)full.nodes.forEach(n=>{delete n.pcc;delete n.cobid});
+  const nb=new Map(full.nodes.map(n=>[n.id,n]));const linkOff=new Set([...(offTx?['tx','rp']:[]),...(offGrp?['addr','addr2','fund','pname','legal','hold','daddr']:[])]);
+  const drop=new Set();full.nodes.forEach(n=>{if(n.id===full.tid)return;if(DON&&n.kind!=='person'&&(n.don||n.donClu))return;
+   if(offTx&&(n.kind==='cp'||n.kind==='unknown')&&!(n.inGroup&&!offGrp))drop.add(n.id);
+   if(offGrp&&(n.kind==='grp'||n.kind==='legal'))drop.add(n.id);
+   if(n.kind==='person'){const dn=DON&&(n.donClu||n.donName);if(n.rp){if(offTx&&!dn)drop.add(n.id)}else if(offPpl&&!dn)drop.add(n.id)}});
+  if(offPpl)linkOff.add('person-off');
+  full.links=full.links.filter(l=>{const a=l.source.id||l.source,b=l.target.id||l.target;if(drop.has(a)||drop.has(b)||linkOff.has(l.type))return false;
+   if(l.type==='person'&&offPpl){const pn=nb.get(a);if(!(DON&&pn&&(pn.donClu||pn.donName)))return false}return true});
+  const deg=new Map();full.links.forEach(l=>{[l.source.id||l.source,l.target.id||l.target].forEach(x=>deg.set(x,(deg.get(x)||0)+1))});
+  full.nodes=full.nodes.filter(n=>!drop.has(n.id)&&(n.id===full.tid||deg.get(n.id)||!(n.kind==='pol'||n.kind==='person'||n.kind==='legal')));
+  const alive=new Set(full.nodes.map(n=>n.id));if(offGrp)full.groups=[];else full.groups=full.groups.map(g=>{const ng=g.filter(id=>alive.has(id));Object.keys(g).forEach(k=>{if(!/^\d+$/.test(k))ng[k]=g[k]});return ng}).filter(g=>g.length>=2);
+  const on=[!offTx&&'關係人交易',!offGrp&&'關係企業',!offPpl&&'董監事',DON&&'政治獻金',$('gPcc').checked&&'政府採購',$('gBiz').checked&&'業務線索'].filter(Boolean);
+  $('gLInfo').textContent=on.length===6?'（全部圖層）':on.length?`目前疊加：${on.join('＋')}`:'目前只顯示標的公司'}
+ $('gRpd').checked=!!P.rpdHi;$('gPccHi').checked=!!P.pccHi;const PH=!!P.pccHi;$('gFull').checked=!!P.fullText;const FT=!!P.fullText;$('gScale').value=P.scale;$('gFont').value=P.font;$('gSpread').value=P.spread;$('gDrag').value=P.drag3;const SP=P.spread;
  const showAll=$('gAll').checked,focus=$('gFocus').checked;
  let keep=new Set(full.nodes.filter(n=>(n.kind!=='person'||n.shared||n.rp||n.donClu||n.donName||showAll)&&(n.kind!=='legal'||n.cos.length>=2||n.hold||n.inGroup||showAll)).map(n=>n.id));
  full.nodes.forEach(n=>{n.why=nodeWhy(n,full)});
@@ -1676,7 +1817,7 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
  svg.attr('viewBox',`0 0 ${W0} ${H0}`);svg.append('rect').attr('class','bg').attr('x',-5*W).attr('y',-5*H).attr('width',11*W).attr('height',11*H).attr('fill','#fff');
  const root=svg.append('g');
  const zoom=d3.zoom().scaleExtent([.05,8]).filter(e=>!(e.type==='wheel'&&e.shiftKey)&&!e.button).on('zoom',e=>{root.attr('transform',e.transform);if(typeof labG!=='undefined')labG.style('display',e.transform.k<.55?'none':null)});svg.call(zoom).on('dblclick.zoom',null);
- const boxG=root.append('g'),linkG=root.append('g'),labG=root.append('g'),nodeG=root.append('g');
+ const boxG=root.append('g'),linkG=root.append('g').attr('class','lnk'),labG=root.append('g').attr('class','llab'),nodeG=root.append('g');
  const t=byId.get(full.tid);if(t){t.fx=W/2;t.fy=H/2}
  const BASE=n=>n.kind==='gov'?11:n.kind==='pol'?12:n.kind==='target'?24:n.kind==='cp'||n.kind==='unknown'?15:n.kind==='legal'?11:n.kind==='grp'?10:n.kind==='biz'?9:6;
  const R=n=>BASE(n)*P.scale*(P.ns[n.id]||1);
@@ -1789,9 +1930,10 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
  $('gToolReset').onclick=()=>{if(sel){delete P.ns[sel]}else if(selG){grpMembers(selG).forEach(n=>delete P.ns[n.id])}save();applySizes();applySel()};
  $('gFull').onchange=()=>{gp().fullText=$('gFull').checked;save();renderGraph()};
 $('gRpd').onchange=()=>{gp().rpdHi=$('gRpd').checked;save();renderGraph()};$('gPccHi').onchange=()=>{gp().pccHi=$('gPccHi').checked;save();renderGraph()};
-$('gPcc').checked=DB.settings.pccOn!==false;$('gPcc').onchange=async()=>{DB.settings.pccOn=$('gPcc').checked;save();if(DB.settings.pccOn&&!cur().pcc)await loadPcc(true);renderGraph();scheduleOv()};
+// 政治獻金、政府採購的勾選只決定關係圖要不要疊加（留意清單、列表照常）；勾選時若資料還沒查，才去查
+$('gPcc').onchange=async()=>{const v=$('gPcc').checked;const P=gp();(P.lay=P.lay||{}).pcc=v;if(v&&DB.settings.pccOn===false)DB.settings.pccOn=true;save();if(v&&!cur().pcc&&cur().target)await loadPcc(true);renderGraph();scheduleOv()};
 $('gPccRe').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='查詢中…';try{await loadPcc(true)}finally{b.disabled=false;b.textContent='重新查詢採購'}renderGraph();scheduleOv();const P=cur().pcc;if(P)toast(`政府採購查詢完成：${Object.keys(P.by).length} 家公司、同案投標 ${(P.patterns.cobid||[]).length} 案`)};
-$('gDon').checked=DB.settings.donOn!==false;$('gDon').onchange=async()=>{DB.settings.donOn=$('gDon').checked;save();if(DB.settings.donOn&&!cur().don){await loadDonations(true)}renderGraph();renderWatchSafe()};
+$('gDon').onchange=async()=>{const v=$('gDon').checked;const P=gp();(P.lay=P.lay||{}).don=v;if(v&&DB.settings.donOn===false)DB.settings.donOn=true;save();if(v&&!cur().don&&cur().target){await loadDonations(true)}renderGraph();renderWatchSafe()};
 $('gDonRe').onclick=async e=>{e.target.disabled=true;e.target.textContent='比對中…';try{await loadDonations(true)}finally{e.target.disabled=false;e.target.textContent='重新比對獻金'}renderGraph();renderWatchSafe()};
 function renderWatchSafe(){try{scheduleOv()}catch(e){}}
 $('gDrag').onchange=()=>{gp().drag3=$('gDrag').value;save()};
@@ -1930,7 +2072,13 @@ $('gzIn').onclick=()=>GZ&&GZ.svg.transition().duration(200).call(GZ.zoom.scaleBy
 $('gzFit').onclick=()=>gFit();$('gzFs').onclick=()=>gFs();document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('gbox').classList.contains('fs'))gFs(false);
  if(e.key==='Delete'&&GDATA&&GDATA.del&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')&&$('gbox').offsetParent!==null){e.preventDefault();GDATA.del()}});
 $('gResetSize').onclick=()=>{const c=cur();delete c.gp;save();renderGraph()};
-$('gFocus').onchange=renderGraph;$('gAll').onchange=renderGraph;$('gBiz').onchange=renderGraph;$('gRelayout').onclick=renderGraph;
+$('gFocus').onchange=renderGraph;$('gAll').onchange=renderGraph;$('gBiz').onchange=renderGraph;
+[['gLTx','tx'],['gLGrp','grp'],['gLPpl','ppl']].forEach(([id,k])=>$(id).onchange=()=>{const P=gp();(P.lay=P.lay||{})[k]=$(id).checked;save();renderGraph()});
+const setLayers=async v=>{const P=gp();P.lay={tx:v,grp:v,ppl:v,don:v,pcc:v};$('gBiz').checked=v;if(v){DB.settings.donOn=true;DB.settings.pccOn=true}const needDon=v&&!cur().don&&cur().target,needPcc=v&&!cur().pcc&&cur().target;save();renderGraph();
+ if(needDon){await loadDonations(true);renderGraph();renderWatchSafe()}if(needPcc){await loadPcc(true);renderGraph();scheduleOv()}};
+$('gLAll').onclick=()=>setLayers(true);
+{const ui=()=>{const pro=DB.settings.ui!=='classic';document.documentElement.classList.toggle('pro',pro);$('btnUi').textContent=pro?'介面：專業':'介面：經典'};ui();$('btnUi').onclick=()=>{DB.settings.ui=DB.settings.ui==='classic'?'pro':'classic';save();ui();try{renderGraph()}catch(e){}}}
+$('gLNone').onclick=()=>setLayers(false);$('gRelayout').onclick=renderGraph;
 $('gSvg').onclick=()=>download(`${cur().ticker||'標的'}_關係圖.svg`,svgString(),'image/svg+xml');
 $('gPng').onclick=()=>{const s=svgString();const img=new Image();const W=$('gsvg').clientWidth||800,H=$('gsvg').clientHeight||600;
  img.onload=()=>{const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const x=cv.getContext('2d');x.scale(2,2);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0);
