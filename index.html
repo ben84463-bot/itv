@@ -98,13 +98,12 @@ td.redc{background:#fdd!important;color:#b71c1c;font-weight:700;box-shadow:inset
 .disc a{margin-left:6px}.discs{font-size:12px;color:#7a4b00;background:#fff8e1;border:1px dashed #e0b100;border-radius:6px;padding:5px 9px;margin:6px 0}
 @media print{.disc{display:block!important;margin:0 0 8px}}
 .gbox.fs{position:fixed;inset:0;z-index:900;height:auto;border-radius:0;border:0}
-.gwrap.gfsw{position:fixed;inset:0;z-index:900;margin:0;padding:10px;box-sizing:border-box;background:#f4f1ea;grid-template-columns:minmax(0,1fr) 360px;height:100vh;width:100vw}
+.gwrap.gfsw{position:fixed;inset:0;z-index:900;margin:0;padding:0;box-sizing:border-box;background:#f4f1ea;grid-template-columns:minmax(0,1fr);height:100vh;width:100vw}
+.gwrap.gfsw>div:last-child{display:none!important}
+.gwrap.gfsw .gbox{border-radius:0!important}
 .gwrap.gfsw>div:first-child>:not(.gbox){display:none}
-.gwrap.gfsw .gbox{height:calc(100vh - 20px)!important}
-.gwrap.gfsw>div:last-child{overflow:auto;max-height:calc(100vh - 20px);background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px}
-@media (max-width:900px){.gwrap.gfsw{grid-template-columns:1fr;grid-template-rows:1fr 34vh}.gwrap.gfsw .gbox{height:calc(66vh - 26px)!important}.gwrap.gfsw>div:last-child{max-height:34vh}}
+.gwrap.gfsw .gbox{height:100vh!important}
 html.pro .gwrap.gfsw{background:var(--navy) repeating-linear-gradient(135deg,rgba(255,255,255,.022) 0 2px,transparent 2px 14px)}
-html.pro .gwrap.gfsw>div:last-child{border-color:var(--gold);color:var(--ink)}
  #netBusy{position:fixed;right:18px;bottom:18px;z-index:2000;display:none;align-items:center;gap:4px 10px;flex-wrap:wrap;max-width:min(460px,calc(100vw - 36px));background:#14213a;color:#fff;border:1px solid #c9a227;border-radius:14px;padding:10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:14px}
 #netBusy.on{display:flex}#netBusy b{color:#f2d27a}#netBusy .nb{color:#e6ebf2}#netBusy .nb2{flex-basis:100%;font-size:12px;color:#aab4c5;padding-left:26px}
 #netBusy.done{background:#1e6b3a;border-color:#3fa45b}#netBusy.done b{color:#fff}
@@ -432,7 +431,6 @@ body.printgraph .gbox{background:#fff!important}
       <button class="ghost sm" id="gResetSize">大小與框框全部重設</button>
       <button class="ghost sm" id="gPng">下載 PNG</button>
       <button class="ghost sm" id="gSvg">下載 SVG</button>
-      <button class="sm" id="gFsBtn" title="關係圖連同右側詳細資料、留意清單一起全螢幕；按 Esc 離開">⛶ 全螢幕檢視</button>
       <button class="ghost sm" id="gPrint">列印／存 PDF</button>
     </div>
     <div id="gapRel"></div>
@@ -510,8 +508,8 @@ body.printgraph .gbox{background:#fff!important}
 
 <script>
 {
-const VERSION='v0.13.2', BUILT='2026-12-04';
-document.getElementById('ver').textContent=VERSION+'・'+BUILT;
+const VERSION='v0.13.3', BUILT='2026-12-04';
+document.getElementById('ver').textContent=VERSION+'｜'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
  {k:'expl',t:'合理解釋',h:'對事實的解讀，須註明依據'},
@@ -2016,7 +2014,7 @@ $('gScale').oninput=()=>{P.scale=+$('gScale').value;applySizes()};$('gScale').on
  if(t)setTimeout(()=>{t.fx=null;t.fy=null},2500)}
 function gFit(ms=300){if(!GZ||!GZ.nodes.length)return;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;GZ.nodes.forEach(n=>{const r=GZ.R(n)+40;x0=Math.min(x0,n.x-r);y0=Math.min(y0,n.y-r);x1=Math.max(x1,n.x+r);y1=Math.max(y1,n.y+r)});
  const el=$('gsvg'),W=GZ.W0,H=GZ.H0,k=Math.min(4,.95*Math.min(W/(x1-x0),H/(y1-y0)));GZ.svg.transition().duration(ms).call(GZ.zoom.transform,d3.zoomIdentity.translate(W/2,H/2).scale(k).translate(-(x0+x1)/2,-(y0+y1)/2))}
-function gFs(on){const b=$('gbox');const w=b.closest('.gwrap');on=on==null?!w.classList.contains('gfsw'):on;w.classList.toggle('gfsw',on);document.body.classList.toggle('gfs',on);$('gzFs').innerHTML=on?'離開<br>全螢幕':'全螢幕';if($('gFsBtn'))$('gFsBtn').textContent=on?'⤡ 離開全螢幕':'⛶ 全螢幕檢視';
+function gFs(on){const b=$('gbox');const w=b.closest('.gwrap');on=on==null?!w.classList.contains('gfsw'):on;w.classList.toggle('gfsw',on);document.body.classList.toggle('gfs',on);$('gzFs').innerHTML=on?'離開<br>全螢幕':'全螢幕';
  try{if(on&&!document.fullscreenElement&&w.requestFullscreen)w.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
  if(GZ){const el=$('gsvg');GZ.W0=el.clientWidth||GZ.W0;GZ.H0=el.clientHeight||GZ.H0;GZ.svg.attr('viewBox',`0 0 ${GZ.W0} ${GZ.H0}`);gFit(0)}}
 const fmtCap=v=>{const x=+String(v||'').replace(/[^\d]/g,'');return x?(x>=1e8?(x/1e8).toFixed(2).replace(/\.?0+$/,'')+' 億元':x>=1e4?Math.round(x/1e4).toLocaleString()+' 萬元':x.toLocaleString()+' 元'):(v||'—')};
@@ -2119,7 +2117,7 @@ function svgString(){const svg=$('gsvg').cloneNode(true);const W=$('gsvg').clien
  cap.textContent=`${c.ticker} ${c.name}｜輸出 ${now()}｜${VERSION}｜本圖僅為公開資料自動比對結果，同名不等於同一人，不能作為判斷依據，請自行查證`;svg.appendChild(cap);
  return new XMLSerializer().serializeToString(svg)}
 $('gzIn').onclick=()=>GZ&&GZ.svg.transition().duration(200).call(GZ.zoom.scaleBy,1.4);$('gzOut').onclick=()=>GZ&&GZ.svg.transition().duration(200).call(GZ.zoom.scaleBy,1/1.4);
-$('gzFit').onclick=()=>gFit();$('gzFs').onclick=()=>gFs();$('gFsBtn').onclick=()=>gFs();document.addEventListener('fullscreenchange',()=>{const w=$('gbox').closest('.gwrap');if(!document.fullscreenElement&&w.classList.contains('gfsw'))gFs(false);else if(document.fullscreenElement&&GZ)setTimeout(()=>gFs(true),60)});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('gbox').classList.contains('fs'))gFs(false);
+$('gzFit').onclick=()=>gFit();$('gzFs').onclick=()=>gFs();document.addEventListener('fullscreenchange',()=>{const w=$('gbox').closest('.gwrap');if(!document.fullscreenElement&&w.classList.contains('gfsw'))gFs(false);else if(document.fullscreenElement&&GZ)setTimeout(()=>gFs(true),60)});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('gbox').classList.contains('fs'))gFs(false);
  if(e.key==='Delete'&&GDATA&&GDATA.del&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')&&$('gbox').offsetParent!==null){e.preventDefault();GDATA.del()}});
 $('gResetSize').onclick=()=>{const c=cur();delete c.gp;save();renderGraph()};
 $('gFocus').onchange=renderGraph;$('gAll').onchange=renderGraph;$('gBiz').onchange=renderGraph;
