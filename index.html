@@ -508,7 +508,7 @@ body.printgraph .gbox{background:#fff!important}
 
 <script>
 {
-const VERSION='v0.13.3', BUILT='2026-12-04';
+const VERSION='v0.13.5', BUILT='2026-12-05';
 document.getElementById('ver').textContent=VERSION+'｜'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -1738,7 +1738,14 @@ function buildGraph(){const c=cur();applyDirAddr(c);const N=new Map(),L=[];
   if(isRpd(p)){const nd=N.get(p.reg&&p.ban?'c:'+p.ban:'u:'+i);if(nd){nd.rpd=true;nd.rpdRel=p.disc||p.role||''}}});
  // 集團擴展出的公司
  const GV=[];
- Object.values(c.grp||{}).forEach(g=>{const id='c:'+g.ban;if(!N.has(id)){add(id,{kind:'grp',label:g.name,ban:g.ban,reg:g.reg,score:g.score||0,grp:g});ents.push({id,reg:g.reg})}
+ // 同棟（同門牌、不同樓層）找到的公司：若與同棟那家公司沒有董監事／負責人重疊、也沒有其他集團線索，就不放進關係圖，只記「同棟另有幾家」
+ const regOf=b=>b===c.ban?c.target:((c.cps.find(p=>p.ban===b)||{}).reg)||(c.grp&&c.grp[b]&&c.grp[b].reg)||null;
+ const pplOf=r=>{const S=new Set();if(!r)return S;[r.rep,...(r.dirs||[]).map(d=>d.name),...(r.managers||[])].forEach(x=>{if(x)S.add(normName(x))});(r.dirs||[]).forEach(d=>{if(d.legal&&d.legal.name)S.add(normName(d.legal.name))});S.delete('');return S};
+ const BO={};
+ Object.values(c.grp||{}).forEach(g=>{const id='c:'+g.ban;if(g.forceShow||N.has(id)||!g.reg||!(g.via||[]).length||!g.via.every(v=>v.type==='addr'))return;
+  const gp=pplOf(g.reg);const keep=g.via.some(v=>{const o=regOf(v.from);if(!o)return true;if(normAddr(o.addr||'')===normAddr(g.reg.addr||''))return true;const op=pplOf(o);return [...gp].some(x=>op.has(x))});
+  if(keep)return;g.via.forEach(v=>{(BO[v.from]=BO[v.from]||[]).push({ban:g.ban,name:g.name,addr:g.reg.addr||'',status:g.reg.status||''})});g._bldgOnly=true});
+ Object.values(c.grp||{}).forEach(g=>{if(g._bldgOnly){delete g._bldgOnly;return}const id='c:'+g.ban;if(!N.has(id)){add(id,{kind:'grp',label:g.name,ban:g.ban,reg:g.reg,score:g.score||0,grp:g});ents.push({id,reg:g.reg})}
   else if(N.get(id).kind==='legal'){Object.assign(N.get(id),{kind:'grp',reg:g.reg,score:g.score||0,grp:g});ents.push({id,reg:g.reg})}
   g.via.forEach(v=>GV.push([v,id]))});
  // 官方法人持股
@@ -1809,6 +1816,7 @@ function buildGraph(){const c=cur();applyDirAddr(c);const N=new Map(),L=[];
   groups.forEach(g=>{const cos=g.filter(id=>N.get(id)&&N.get(id).don);const ppl=new Set();g.forEach(id=>{L.forEach(l=>{if((l.type==='person'||l.type==='rp')&&l.target===id){const pn=N.get(l.source);if(pn&&(pn.donName||pn.donClu))ppl.add(pn.label)}})});
    if(cos.length||ppl.size)g.don={cos:cos.map(id=>({id,ban:id.slice(2),label:N.get(id).label,amt:N.get(id).don})),ppl:[...ppl],members:g.filter(id=>N.get(id)&&N.get(id).kind!=='person').map(id=>N.get(id).label),total:cos.reduce((a,id)=>a+N.get(id).don,0)}});
  }
+ Object.entries(BO).forEach(([b,L])=>{const n=N.get(b===c.ban?tid:'c:'+b)||(b===c.ban?null:null);if(n){const seen=new Set();n.bldgOnly=L.filter(x=>!seen.has(x.ban)&&seen.add(x.ban))}});
  return{nodes:[...N.values()].map(n=>({...n,cos:[...n.cos],elections:n.elections?[...n.elections]:undefined,donKeys:n.donKeys?[...n.donKeys]:undefined})),links:L,groups,tid}}
 function nodeColor(n){if(n.kind==='target')return GC.ink;if(n.kind==='gov')return '#5d4037';if(n.kind==='pol')return n.clu?'#1b5e20':'#43a047';if(n.kind==='unknown')return'#fff';
  if(n.kind==='cp')return GC[levelOf(n.score)];if(n.kind==='grp')return n.score>=3?GC.hi:n.score>0?GC.mid:'#d9c3a0';if(n.kind==='biz')return'#eef3ff';if(n.kind==='legal')return n.warn==='hi'?GC.hi:'#5d5d58';
@@ -1905,13 +1913,14 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
   g.append('text').attr('class','lab').text((!FT&&n.label.length>14?n.label.slice(0,13)+'…':n.label)+(n.kind==='person'&&n.sameOnly&&n.warn?'（同名）':'')).attr('text-anchor','middle').attr('font-weight',n.kind==='target'||n.score>=3?700:400).attr('fill','#141414').attr('paint-order','stroke').attr('stroke','#fff').attr('stroke-width',3);
   if(n.rpd){g.insert('circle',':first-child').attr('class','rpdring').attr('fill','#bbdefb').attr('fill-opacity',.55).attr('stroke','#1565c0').attr('stroke-width',3.5);g.append('text').attr('class','rpdtag').text(n.kind==='person'?'📄財報關係人（自然人）':'📄財報關係人').attr('text-anchor','start').attr('font-weight',700).attr('fill','#fff').attr('paint-order','stroke').attr('stroke','#1565c0').attr('stroke-width',5)}
   if(PH&&n.pcc&&n.pcc.n){g.insert('circle',':first-child').attr('class','pccring').attr('fill','#d7ccc8').attr('fill-opacity',.6).attr('stroke','#5d4037').attr('stroke-width',4);g.append('text').attr('class','pcchi').text(`🏛採購 ${n.pcc.n} 筆${n.pcc.w?`／得標 ${n.pcc.w}`:''}${n.pcc.amt?`／${wanC(n.pcc.amt)}`:''}`).attr('text-anchor','middle').attr('font-weight',700).attr('fill','#fff').attr('paint-order','stroke').attr('stroke','#5d4037').attr('stroke-width',5)}
+  if((n.bldgOnly||[]).length)g.append('text').attr('class','bldtag').style('cursor','pointer').attr('title','點一下展開名單').text(`🏢同棟另有 ${n.bldgOnly.length} 家`).attr('text-anchor','start').attr('fill','#6d5a2e').attr('font-weight',700).attr('paint-order','stroke').attr('stroke','#fff').attr('stroke-width',3);
   if(n.cobid){g.append('text').attr('class','pcctag').text('⚠同案投標').attr('text-anchor','end').attr('font-weight',700).attr('fill','#fff').attr('paint-order','stroke').attr('stroke','#d84315').attr('stroke-width',5)}
   if(n.don||n.donClu||n.donName){g.append('text').attr('class','dontag').text(n.donClu?'$集中捐獻':n.don?'$獻金':'$同名捐獻').attr('text-anchor','middle').attr('font-weight',700).attr('fill','#fff').attr('paint-order','stroke').attr('stroke','#2e7d32').attr('stroke-width',5)}
   if(n.da){g.append('circle').attr('class','daring').attr('fill','none').attr('stroke','#8e24aa').attr('stroke-width',3).attr('stroke-dasharray','4 2');g.append('text').attr('class','datag').text('⚠'+n.da).attr('text-anchor','middle').attr('font-weight',700).attr('fill','#fff').attr('paint-order','stroke').attr('stroke','#8e24aa').attr('stroke-width',5)}
   if(n.kind==='person'&&n.warn)g.append('text').attr('class','tag').text(n.sameOnly?'同名・未確認同一人':n.same&&n.same.level==='高'?'同名・可能同一人':'同名・部分線索').attr('text-anchor','middle').attr('fill',n.sameOnly?'#8a5a00':'#7a6200').attr('font-weight',n.sameOnly?700:400)});
  const applySizes=()=>{ng.each(function(n){const g=d3.select(this),r=R(n);
   g.select('circle.shape').attr('r',r);g.select('path.shape').attr('d',function(){const sy=this.getAttribute('data-sym');return d3.symbol(sy==='pol'?d3.symbolSquare:sy==='gov'?d3.symbolTriangle:d3.symbolDiamond,r*r*2.6)()});
-  g.select('circle.ring').attr('r',r+5);g.select('circle.gring').attr('r',r+3.5);g.select('circle.daring').attr('r',r+9);g.select('circle.rpdring').attr('r',r+7);g.select('circle.pccring').attr('r',r+11);g.select('text.pcchi').attr('y',r+FS(n)*2+(n.don||n.donClu||n.donName?22:8)).attr('font-size',10.5*P.font);g.select('text.pcctag').attr('x',-r-4).attr('y',-r-2).attr('font-size',10.5*P.font);g.select('text.rpdtag').attr('x',r+4).attr('y',-r-2).attr('font-size',10.5*P.font);g.select('text.datag').attr('y',-r-12).attr('font-size',11*P.font);g.select('text.dontag').attr('y',r+FS(n)*2+8).attr('font-size',10.5*P.font);g.select('circle.selring').attr('r',r+(n.kind==='cp'&&n.score>=3?10:6));
+  g.select('circle.ring').attr('r',r+5);g.select('circle.gring').attr('r',r+3.5);g.select('circle.daring').attr('r',r+9);g.select('circle.rpdring').attr('r',r+7);g.select('circle.pccring').attr('r',r+11);g.select('text.pcchi').attr('y',r+FS(n)*2+(n.don||n.donClu||n.donName?22:8)).attr('font-size',10.5*P.font);g.select('text.pcctag').attr('x',-r-4).attr('y',-r-2).attr('font-size',10.5*P.font);g.select('text.bldtag').attr('x',r+4).attr('y',r+2).attr('font-size',10*P.font);g.select('text.rpdtag').attr('x',r+4).attr('y',-r-2).attr('font-size',10.5*P.font);g.select('text.datag').attr('y',-r-12).attr('font-size',11*P.font);g.select('text.dontag').attr('y',r+FS(n)*2+8).attr('font-size',10.5*P.font);g.select('circle.selring').attr('r',r+(n.kind==='cp'&&n.score>=3?10:6));
   g.select('text.lab').attr('y',r+FS(n)+2).attr('font-size',FS(n));g.select('text.tag').attr('y',-r-4).attr('font-size',10*P.font)});
   ll.attr('font-size',11*P.font);
   if(SIM){SIM.force('collide',d3.forceCollide(n=>R(n)+18));SIM.alpha(.25).restart()}drawBoxes()};
@@ -1947,7 +1956,11 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
   else if($('gRpd').checked){ng.style('opacity',n=>n.rpd||n.id===full.tid||n.id===sel?1:.15);ln.style('opacity',l=>(l.source.rpd&&l.target.id===full.tid)||(l.target.rpd&&l.source.id===full.tid)||(l.source.rpd&&l.target.rpd)?1:.06);ll.style('opacity',l=>(l.source.rpd&&l.target.id===full.tid)||(l.target.rpd&&l.source.id===full.tid)?1:0)}else{ng.style('opacity',null);ln.style('opacity',null);ll.style('opacity',null)}if(!PH){$('gPccInfo').textContent='';box.style('opacity',null);box.select('rect.frame').attr('stroke-dasharray','5 3').attr('fill-opacity',.07)}
   const gd=$('gDetail');if(sel&&byId.get(sel)){const n=byId.get(sel);gd.innerHTML=detailHtml(n,links,byId);gd.style.display='block';
    gd.querySelectorAll('[data-gd]').forEach(b=>b.onclick=async()=>{const a=b.dataset.gd;if(a==='close'){sel=null;MS.clear();applySel();return}
-    b.disabled=true;b.textContent='查詢中…';if(a==='chk'){await checkCp(n.cp)}else{await fetchNodeReg(n)}GKEEP=n.id;renderGraph()})}
+    b.disabled=true;b.textContent='查詢中…';if(a==='chk'){await checkCp(n.cp)}else{await fetchNodeReg(n)}GKEEP=n.id;renderGraph()});
+   const boAdd=bans=>{const c=cur();bans.forEach(b=>{if(c.grp&&c.grp[b])c.grp[b].forceShow=true});save();GKEEP=n.id;renderGraph();scheduleOv();toast(bans.length>1?`已加入 ${bans.length} 家同棟企業到關係圖`:`已加入「${(c.grp[bans[0]]||{}).name||bans[0]}」到關係圖`)};
+   gd.querySelectorAll('[data-bo]').forEach(b=>b.onclick=e=>{e.stopPropagation();boAdd([b.dataset.bo])});
+   gd.querySelectorAll('[data-boall]').forEach(b=>b.onclick=e=>{e.stopPropagation();boAdd((n.bldgOnly||[]).map(x=>x.ban))});
+   gd.querySelectorAll('[data-borm]').forEach(b=>b.onclick=e=>{e.stopPropagation();const c=cur();const g=c.grp[b.dataset.borm];if(g)delete g.forceShow;save();sel=null;MS.clear();renderGraph();scheduleOv();toast('已移回同棟名單')})}
   else if(selG){const ms=grpMembers(selG).filter(n=>n.kind!=='person'&&n.kind!=='biz');const ps=grpMembers(selG).filter(n=>n.kind==='person');
    const why=new Set();links.forEach(l=>{if(selG.ids.includes(l.source.id)&&selG.ids.includes(l.target.id))why.add(LINK_LBL[l.type]||l.type)});
    gd.innerHTML=`<button class="ghost sm x" data-gd="close">關閉</button><div class="sub">疑似同集團</div><h4 style="color:${selG.color}">${esc(selG.name)}（${ms.length} 家）</h4>
@@ -2021,6 +2034,8 @@ const fmtCap=v=>{const x=+String(v||'').replace(/[^\d]/g,'');return x?(x>=1e8?(x
 const KIND_LBL={gov:'政府機關（採購）',pol:'政治獻金受贈者（候選人）',target:'標的公司',cp:'財報揭露的交易對手',grp:'集團擴展找到的公司',legal:'法人股東／法人董監事',person:'自然人',unknown:'交易對手（未對到商工登記）',biz:'業務關係線索'};
 const LINK_LBL={pcc:'政府採購得標',cobid:'同一標案共同投標',don:'政治獻金',daddr:'與董監事企業同址／同棟',tx:'交易',hold:'官方申報持股',legal:'法人董監事',person:'董監事／經理人',addr:'同地址',addr2:'同門牌',fund:'法人董監事',pname:'同名',biz:'業務線索',rp:'財報揭露關係人'};
 function detailHtml(n,links,byId){const c=cur(),r=n.reg;let h=`<button class="ghost sm x" data-gd="close">關閉</button><div class="sub">${esc(KIND_LBL[n.kind]||'')}</div><h4>${esc(n.label)}</h4>`;if((n.why||[]).length)h+=`<div class="msg warn" style="margin:4px 0 8px"><b>⚠ 留意原因</b><br>${n.why.map(x=>'・'+esc(x)).join('<br>')}</div>`;
+ if((n.bldgOnly||[]).length)h+=bldgOnlyHtml(n);
+ {const g=n.ban&&c.grp&&c.grp[n.ban];if(g&&g.forceShow)h+=`<div class="msg" style="margin:6px 0;background:#f5f2ea">🏢 這家是從「同棟另有企業」名單<b>手動加入</b>的（與同棟公司沒有董監事重疊）。<button class="ghost sm" data-borm="${esc(n.ban)}" style="margin-left:6px">移回同棟名單</button></div>`}
  if(r){h+=`<div class="kv"><b>統一編號</b><span>${esc(n.ban||r.ban||'—')}</span><b>公司狀況</b><span>${esc(r.status||'—')}</span><b>代表人</b><span>${esc(r.rep||'—')}</span><b>資本總額</b><span>${esc(fmtCap(r.cap))}</span><b>核准設立</b><span>${esc(r.est||'—')}</span><b>最後變更</b><span>${esc(r.chg||'—')}</span><b>所在地</b><span>${esc(r.addr||'—')}</span><b>登記機關</b><span>${esc(r.reg||'—')}</span></div>`;
   if(r.dirs.length)h+=`<div style="margin-top:6px"><b>董監事（${r.dirs.length}）</b><table>${r.dirs.map(d=>`<tr><td>${esc(d.title)}</td><td>${esc(d.name)}</td><td class="sub">${d.legal&&(d.legal.name||d.legal.id)?'代表 '+esc(d.legal.name||d.legal.id):''}</td></tr>`).join('')}</table></div>`;
   if(r.managers.length)h+=`<div><b>經理人</b>：${r.managers.map(esc).join('、')}</div>`;
@@ -2066,7 +2081,8 @@ function nodeWhy(n,full){const w=[];const p=n.cp!=null?cur().cps[n.cp]:null;
  if(n.kind==='legal'&&n.warn==='hi')w.push('橋接法人：同時擔任多家公司董監事');
  if(n.kind==='pol'&&n.clu)w.push('集中捐獻的受贈者');
  return w}
-function tipHtml(n){const r=n.reg;let h=`<b>${esc(n.label)}</b>`;if((n.why||[]).length)h+=`<div style="margin:4px 0;padding:4px 6px;background:#c62828;border-radius:4px"><b>⚠ 留意原因</b><br>${n.why.map(x=>'・'+esc(x)).join('<br>')}</div>`;
+function bldgOnlyHtml(n){const L=n.bldgOnly;return`<details class="msg" style="margin:6px 0;background:#f5f2ea" ${L.length<=12?'open':''}><summary><b>🏢 同棟另有 ${L.length} 家企業</b>（未放入關係圖）</summary><div class="sub" style="margin:4px 0">這些公司與「${esc(n.label)}」同門牌、不同樓層，但沒有共同的董事、監事、負責人或經理人，也沒有其他集團線索，所以不畫進關係圖。需要時請點連結自行查詢；查證後認為相關，可按「＋加入關係圖」一家一家加入。</div>${L.length>1?`<button class="ghost sm" data-boall="1" style="margin:2px 0 4px">全部加入（${L.length} 家）</button>`:''}<ul style="margin:4px 0 0;padding-left:18px">${L.map(x=>`<li style="margin-bottom:6px"><button class="sm" data-bo="${esc(x.ban)}" style="float:right;margin-left:6px">＋加入關係圖</button>${esc(x.name)}（<a href="https://company.g0v.ronny.tw/id/${esc(x.ban)}" target="_blank" rel="noopener">${esc(x.ban)}↗</a>）${x.status&&x.status!=='核准設立'?'<span class="sub">'+esc(x.status)+'</span>':''}<div class="sub">${esc(x.addr)}</div></li>`).join('')}</ul></details>`}
+function tipHtml(n){const r=n.reg;let h=`<b>${esc(n.label)}</b>`;if((n.bldgOnly||[]).length)h+=`<div style="color:#f2d27a">🏢 同棟另有 ${n.bldgOnly.length} 家企業（無董監事重疊，未放入圖中；點節點看名單）</div>`;if((n.why||[]).length)h+=`<div style="margin:4px 0;padding:4px 6px;background:#c62828;border-radius:4px"><b>⚠ 留意原因</b><br>${n.why.map(x=>'・'+esc(x)).join('<br>')}</div>`;
  if(n.ban)h+=`<br>統編 ${esc(n.ban)}`;
  if(n.pcc){const q=n.pcc;h+=`<div style="margin:4px 0;padding:4px 6px;background:#4e342e;border-radius:4px"><b>🏛 政府採購（近 ${PCC_YEARS} 年）</b><br>${q.err?'查詢失敗：'+esc(q.err):`共 ${q.n} 筆、得標 ${q.w} 筆${q.amt?'、得標金額 '+wanC(q.amt):''}${q.units.length?'<br>主要得標機關：'+q.units.map(u=>esc(u[0])+' '+u[1]+' 件').join('、'):''}${q.last?`<br>最近：${esc(q.last.date)} ${esc(q.last.unitName)}「${esc(q.last.title.length>24?q.last.title.slice(0,24)+'…':q.last.title)}」`:''}${n.cobid?`<br><b>⚠ 與查詢範圍內其他公司同案投標 ${n.cobid} 案</b>`:''}`}<br><span style="color:#ccc">明細見下方「政府採購紀錄」列表</span></div>`}
  else if(n.ban&&cur().pcc&&n.kind!=='person'&&n.kind!=='pol')h+=`<div style="color:#ccc;font-size:11px">🏛 政府採購：不在查詢範圍</div>`;
