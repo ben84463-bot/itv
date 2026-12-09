@@ -123,6 +123,12 @@ body.netbusy::before{content:"";position:fixed;left:0;top:0;height:3px;width:100
 .tlx{font-size:14px;line-height:1.5}.tlx a[data-tlgo]{font-weight:700}.tlamt{color:#14213a}
 .tlclu{font-size:11.5px;background:#1b5e20;color:#fff;border-radius:999px;padding:1px 7px}
 @media (max-width:700px){.tli{grid-template-columns:52px 1fr}.tlt{grid-column:2}.tlx{grid-column:1/-1}}
+.expwrap{position:relative;display:inline-block}
+.expmenu{display:none;position:absolute;z-index:40;top:calc(100% + 6px);left:0;width:300px;background:#fff;color:#14213a;border:1px solid #d4c9a8;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.22);padding:10px 12px}
+.expmenu.open{display:block}.expmenu .expt{font-size:12px;font-weight:700;color:#7a6a3a;letter-spacing:.08em;margin:8px 0 4px;border-top:1px solid #efe8d6;padding-top:6px}.expmenu .expt:first-child{border-top:0;margin-top:0;padding-top:0}
+.expmenu label{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:4px 0;font-size:13.5px}.expmenu label.chk{justify-content:flex-start}
+.expmenu select{font-size:13px;padding:3px 6px}
+.expmenu>button{display:block;width:100%;text-align:left;margin:4px 0;border-radius:8px}.expmenu>button small{display:block;font-size:11px;color:#7a7568;font-weight:400}
 .gsearch{position:absolute;left:10px;top:10px;z-index:6;width:min(340px,60%)}
 .gsearch input{width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid #cfcabd;border-radius:999px;background:rgba(255,255,255,.96);font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 #gQList{display:none;margin-top:4px;background:#fff;border:1px solid #d9d4c7;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-height:320px;overflow:auto}
@@ -441,9 +447,19 @@ body.printgraph .gbox{background:#fff!important}
       <button class="sm" id="gSpreadOut" title="加大間距、解除固定並重新排列">一鍵拉開</button>
       <button class="ghost sm" id="gRelayout">重新排列</button>
       <button class="ghost sm" id="gResetSize">大小與框框全部重設</button>
-      <button class="ghost sm" id="gPng">下載 PNG</button>
-      <button class="ghost sm" id="gSvg">下載 SVG</button>
-      <button class="ghost sm" id="gPrint">列印／存 PDF</button>
+      <span class="expwrap"><button class="sm" id="gExpBtn" aria-haspopup="true">⬇ 下載／列印 ▾</button>
+      <div class="expmenu" id="gExpMenu" role="menu">
+        <div class="expt">輸出設定</div>
+        <label>範圍<select id="expRange"><option value="all">全圖</option><option value="view">目前畫面（看到的範圍）</option><option value="sel">只含選取的節點</option></select></label>
+        <label>解析度<select id="expScale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option></select></label>
+        <label class="chk"><input type="checkbox" id="expLbl" checked> 含連線文字</label>
+        <label class="chk"><input type="checkbox" id="expGrpLine" checked> 集團框只畫外框（較清楚）</label>
+        <div class="expt">圖面</div>
+        <button class="ghost sm" id="gPng">PNG 圖片</button><button class="ghost sm" id="gSvg">SVG 向量圖</button><button class="ghost sm" id="gPdf1">PDF 文件（單頁）</button>
+        <button class="ghost sm" id="gPdfTiles"><b>大圖分頁 PDF（A3，每頁清楚可讀）</b><small>第 1 頁為全圖總覽與頁碼索引，之後逐區放大</small></button>
+        <div class="expt">其他</div>
+        <button class="ghost sm" id="gPrint">瀏覽器列印（目前畫面）</button>
+      </div></span>
     </div>
     <div id="gapRel"></div>
     <div class="gwrap">
@@ -525,7 +541,7 @@ body.printgraph .gbox{background:#fff!important}
 
 <script>
 {
-const VERSION='v0.14.0', BUILT='2026-12-07';
+const VERSION='v0.14.1', BUILT='2026-12-08';
 document.getElementById('ver').textContent=VERSION+'｜'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -1998,7 +2014,18 @@ function renderGraph(){const svgEl=$('gsvg');if(!window.d3){$('watch').innerHTML
   const k=Math.max(d3.zoomTransform(svg.node()).k,1.3);svg.transition().duration(650).call(zoom.transform,d3.zoomIdentity.translate(W0/2,H0/2).scale(k).translate(-n.x,-n.y));
   const g=ng.filter(x=>x.id===id);const rr=R(n)+6;const ring=g.append('circle').attr('r',rr).attr('fill','none').attr('stroke','#c9a227').attr('stroke-width',4).style('pointer-events','none');
   ring.transition().duration(500).attr('r',rr+26).attr('stroke-opacity',0).transition().duration(0).attr('r',rr).attr('stroke-opacity',1).transition().duration(500).attr('r',rr+26).attr('stroke-opacity',0).remove();return true};
- GZ.list=()=>nodes;
+ GZ.list=()=>nodes;GZ.root=root;GZ.sel=()=>[...MS,...(sel?[sel]:[])];
+ // 下載前的暫時調整：範圍（只含選取）、連線文字、集團框只畫外框；回傳還原函式
+ GZ.prep=o=>{const U=[];const hide=(selx,f)=>selx.filter(f).each(function(){U.push([this,'display',this.style.display]);this.style.display='none'});
+  const S=new Set(GZ.sel());const sv0=sel,sg0=selG,ms0=[...MS];
+  if(o.range==='sel'&&!S.size)throw new Error('請先點選或 Ctrl／Shift 多選要輸出的節點');
+  // 輸出時先取消選取造成的淡化，輸出後恢復
+  sel=null;selG=null;MS.clear();applySel();U.push([null,'sel',null]);
+  if(o.range==='sel'){const vis=new Set(nodes.filter(n=>S.has(n.id)).map(n=>n.id));
+   hide(ng,n=>!vis.has(n.id));const lk=l=>vis.has(l.source.id)&&vis.has(l.target.id);hide(ln,l=>!lk(l));hide(ll,l=>!lk(l));hide(hit,l=>!lk(l));hide(box,g=>!g.ids.every(id=>vis.has(id)||!byId.has(id)))}
+  if(!o.labels)hide(ll,()=>true);
+  if(o.grpLine)box.select('rect.frame').each(function(){U.push([this,'attr:fill-opacity',this.getAttribute('fill-opacity')],[this,'attr:stroke-dasharray',this.getAttribute('stroke-dasharray')],[this,'attr:stroke-width',this.getAttribute('stroke-width')]);this.setAttribute('fill-opacity',0);this.setAttribute('stroke-dasharray','9 5');this.setAttribute('stroke-width',2.6)});
+  return()=>{U.reverse().forEach(([el,k,v])=>{if(k==='sel')return;if(k==='display')el.style.display=v||'';else{const a=k.slice(5);if(v==null)el.removeAttribute(a);else el.setAttribute(a,v)}});sel=sv0;selG=sg0;ms0.forEach(x=>MS.add(x));applySel()}};
  box.selectAll('rect.frame,text.btitle').on('click',(e,g)=>{e.stopPropagation();sel=null;selG=selG===g?null:g;applySel()});
  const resizeGroup=f=>{grpMembers(selG).forEach(n=>{P.ns[n.id]=Math.max(.3,Math.min(6,(P.ns[n.id]||1)*f));if(Math.abs(P.ns[n.id]-1)<.02)delete P.ns[n.id]});save();applySizes();applySel()};
  ng.on('wheel',(e,n)=>{if(!e.shiftKey)return;e.preventDefault();e.stopPropagation();resizeNode(n.id,e.deltaY<0?1.1:1/1.1)});
@@ -2185,11 +2212,59 @@ function renderWatch(full){setTimeout(()=>{try{renderTimeline()}catch(e){console
  $('watch').innerHTML=h||'<p class="sub">尚無交易對手。</p>';
  $('watch').querySelectorAll('[data-gda]').forEach(b=>b.onclick=e=>{e.stopPropagation();showGroupDon(full.groups[+b.dataset.gda])});
  $('watch').querySelectorAll('[data-n]').forEach(d=>d.onclick=()=>GDATA&&GDATA.focus(d.dataset.n));$('watch').querySelectorAll('[data-gn]').forEach(a=>a.onclick=e=>{e.preventDefault();e.stopPropagation();GDATA&&GDATA.focus(a.dataset.gn)})}
-function svgString(){const svg=$('gsvg').cloneNode(true);const W=$('gsvg').clientWidth||800,H=$('gsvg').clientHeight||600;
- svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.querySelectorAll('rect.h,circle.selring').forEach(x=>x.remove());svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('font-family','Noto Sans TC, PingFang TC, Microsoft JhengHei, sans-serif');
- const c=cur();const cap=document.createElementNS('http://www.w3.org/2000/svg','text');cap.setAttribute('x',10);cap.setAttribute('y',H-10);cap.setAttribute('font-size',11);cap.setAttribute('fill','#5d5d58');
- cap.textContent=`${c.ticker} ${c.name}｜輸出 ${now()}｜${VERSION}｜本圖僅為公開資料自動比對結果，同名不等於同一人，不能作為判斷依據，請自行查證`;svg.appendChild(cap);
- return new XMLSerializer().serializeToString(svg)}
+/* ---------- 下載：範圍、連線文字、集團外框、單頁與大圖分頁 PDF ---------- */
+const today=()=>new Date().toLocaleDateString('sv-SE');
+const expOpt=()=>({range:$('expRange').value,scale:+$('expScale').value,labels:$('expLbl').checked,grpLine:$('expGrpLine').checked});
+function expCaption(){const c=cur();return`${c.ticker} ${c.name}｜輸出 ${today()}｜${VERSION}｜本圖僅為公開資料自動比對結果，同名不等於同一人，不能作為判斷依據，請自行查證`}
+function exportSvg(o){o=o||expOpt();if(!GZ||!GZ.root)throw new Error('關係圖尚未產生');const live=$('gsvg');const undo=GZ.prep(o);let svg,W,H,bb=null;
+ try{const PAD=40,CAP=34;
+  if(o.range==='view'){W=live.clientWidth||800;H=live.clientHeight||600}
+  else{const b=GZ.root.node().getBBox();if(!b.width)throw new Error('沒有可輸出的節點');bb={x:b.x-PAD,y:b.y-PAD,w:b.width+PAD*2,h:b.height+PAD*2};W=Math.ceil(bb.w);H=Math.ceil(bb.h)+CAP}
+  const idx=[...live.children].indexOf(GZ.root.node());svg=live.cloneNode(true);
+  if(bb){const r=svg.children[idx];r.setAttribute('transform',`translate(${-bb.x},${-bb.y})`)}
+  svg.querySelectorAll('rect.h,circle.selring').forEach(x=>x.remove());
+  const bg=svg.querySelector('rect.bg');if(bg){bg.setAttribute('x',0);bg.setAttribute('y',0);bg.setAttribute('width',W);bg.setAttribute('height',H);bg.setAttribute('fill','#ffffff');bg.removeAttribute('style')}
+ }finally{undo()}
+ svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.removeAttribute('style');svg.removeAttribute('class');
+ svg.setAttribute('font-family','Microsoft JhengHei, 微軟正黑體, PingFang TC, Noto Sans TC, sans-serif');
+ const cap=document.createElementNS('http://www.w3.org/2000/svg','text');cap.setAttribute('x',10);cap.setAttribute('y',H-12);cap.setAttribute('font-size',11);cap.setAttribute('fill','#5d5d58');cap.textContent=expCaption();svg.appendChild(cap);
+ return{str:new XMLSerializer().serializeToString(svg),W,H,bb}}
+function svgString(){return exportSvg({range:'view',labels:true,grpLine:false,scale:1}).str}
+const svgImg=(str)=>new Promise((ok,no)=>{const img=new Image();img.onload=()=>ok(img);img.onerror=()=>no(new Error('圖檔轉換失敗，請改用 SVG 下載'));img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(str)});
+async function exportCanvas(o){const e=exportSvg(o);const want=o.scale||2;const s=Math.max(.35,Math.min(want,Math.sqrt(48e6/Math.max(1,e.W*e.H)),15000/e.W,15000/e.H));
+ if(s<want-.01)toast(`圖面較大，解析度自動調整為 ${s.toFixed(2)}×；若要清楚列印，請改用「大圖分頁 PDF」`);
+ const img=await svgImg(e.str);const cv=document.createElement('canvas');cv.width=Math.round(e.W*s);cv.height=Math.round(e.H*s);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(img,0,0,cv.width,cv.height);return{cv,e}}
+let JSPDF_P=null;const loadJsPdf=()=>JSPDF_P||(JSPDF_P=new Promise((ok,no)=>{if(window.jspdf)return ok(window.jspdf);const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=()=>window.jspdf?ok(window.jspdf):no(new Error('PDF 元件載入失敗'));sc.onerror=()=>{JSPDF_P=null;no(new Error('PDF 元件載入失敗（請確認可連線 cdnjs.cloudflare.com）'))};document.head.appendChild(sc)}));
+const expName=ext=>{const c=cur();return`${c.ticker||'標的'}_${c.name||''}_關係圖_${today()}.${ext}`};
+function expBusyOk(){if(NETP>0||(typeof AUTO!=='undefined'&&AUTO))return confirm('資料仍在查詢中，關係圖可能還會增加節點或標示。\n現在下載的圖可能不完整，要繼續嗎？');return true}
+async function exportPdf1(o){const {jsPDF}=await loadJsPdf();const {cv,e}=await exportCanvas(o);const land=e.W>=e.H;const pdf=new jsPDF({orientation:land?'l':'p',unit:'mm',format:'a3',compress:true});
+ const PW=pdf.internal.pageSize.getWidth(),PH=pdf.internal.pageSize.getHeight(),M=10;const r=Math.min((PW-M*2)/e.W,(PH-M*2)/e.H);
+ pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',(PW-e.W*r)/2,(PH-e.H*r)/2,e.W*r,e.H*r);pdf.save(expName('pdf'))}
+async function exportTiles(o){const {jsPDF}=await loadJsPdf();o={...o,range:o.range==='view'?'all':o.range};const e=exportSvg(o);const img=await svgImg(e.str);
+ const PW=3307,PH=2339,HEAD=130,FOOT=100,M=50,SC=2.1;const areaW=PW-M*2,areaH=PH-HEAD-FOOT-M;const tw=areaW/SC,th=areaH/SC;
+ const cols=Math.max(1,Math.ceil(e.W/tw)),rows=Math.max(1,Math.ceil(e.H/th));
+ // 只輸出有節點的區塊
+ const live=$('gsvg');const S=o.range==='sel'?new Set(GZ.sel()):null;const pts=(GZ.list()||[]).filter(n=>!S||S.has(n.id)).map(n=>({x:n.x-(e.bb?e.bb.x:0),y:n.y-(e.bb?e.bb.y:0),r:(GZ.R?GZ.R(n):10)+40}));
+ const tiles=[];for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x1=c*tw,y1=r*th;if(pts.some(p=>p.x+p.r>x1&&p.x-p.r<x1+tw&&p.y+p.r>y1&&p.y-p.r<y1+th))tiles.push({r,c,x1,y1})}
+ if(tiles.length>60&&!confirm(`全圖需要 ${tiles.length+1} 頁，檔案會很大。要繼續嗎？\n（可先用「只含選取的節點」縮小範圍）`))return;
+ const lab=(r,c)=>String.fromCharCode(65+r%26)+(r>=26?Math.floor(r/26):'')+(c+1);const pageNo=new Map(tiles.map((t,i)=>[t.r+','+t.c,i+2]));
+ const pdf=new jsPDF({orientation:'l',unit:'mm',format:'a3',compress:true});const c0=cur();const font='"Microsoft JhengHei","微軟正黑體","PingFang TC","Noto Sans TC",sans-serif';
+ const page=draw=>{const cv=document.createElement('canvas');cv.width=PW;cv.height=PH;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,PW,PH);g.fillStyle='#14213a';g.fillRect(0,0,PW,HEAD-28);g.fillStyle='#c9a227';g.fillRect(0,HEAD-28,PW,4);
+  draw(g);g.fillStyle='#5d5d58';g.font=`24px ${font}`;g.textAlign='left';g.fillText(expCaption(),M,PH-40);return cv};
+ const title=(g,t)=>{g.fillStyle='#fff';g.font=`bold 40px ${font}`;g.textAlign='left';g.fillText(t,M,68)};
+ // 第 1 頁：總覽
+ const ov=page(g=>{title(g,`${c0.ticker} ${c0.name}｜關係圖總覽（共 ${tiles.length+1} 頁）`);const r=Math.min(areaW/e.W,areaH/e.H),ox=M+(areaW-e.W*r)/2,oy=HEAD+(areaH-e.H*r)/2;g.drawImage(img,ox,oy,e.W*r,e.H*r);
+  g.strokeStyle='rgba(201,162,39,.9)';g.lineWidth=2;g.font=`bold 30px ${font}`;tiles.forEach(t=>{const x=ox+t.x1*r,y=oy+t.y1*r,w=tw*r,h=th*r;g.strokeRect(x,y,w,h);g.fillStyle='rgba(20,33,58,.85)';const tx=`${lab(t.r,t.c)}・p.${pageNo.get(t.r+','+t.c)}`;const tw2=g.measureText(tx).width+16;g.fillRect(x+4,y+4,tw2,40);g.fillStyle='#fff';g.textAlign='left';g.fillText(tx,x+12,y+35)})});
+ pdf.addImage(ov.toDataURL('image/jpeg',.9),'JPEG',0,0,420,297);
+ for(let i=0;i<tiles.length;i++){const t=tiles[i];
+  const sv=e.str.replace(/viewBox="[^"]*"/,`viewBox="${t.x1} ${t.y1} ${tw} ${th}"`).replace(/ width="[\d.]+"/,` width="${Math.round(areaW)}"`).replace(/ height="[\d.]+"/,` height="${Math.round(areaH)}"`);
+  const ti=await svgImg(sv);
+  const cv=page(g=>{title(g,`${c0.ticker} ${c0.name}｜區塊 ${lab(t.r,t.c)}（第 ${i+2}／${tiles.length+1} 頁）`);g.drawImage(ti,M,HEAD,areaW,areaH);g.strokeStyle='#d4c9a8';g.lineWidth=2;g.strokeRect(M,HEAD,areaW,areaH);
+   g.fillStyle='#7a5a00';g.font=`bold 28px ${font}`;const nb=(dr,dc)=>pageNo.get((t.r+dr)+','+(t.c+dc));
+   const up=nb(-1,0),dn=nb(1,0),lf=nb(0,-1),rt=nb(0,1);g.textAlign='center';if(up)g.fillText(`▲ 接第 ${up} 頁（${lab(t.r-1,t.c)}）`,PW/2,HEAD+30);if(dn)g.fillText(`▼ 接第 ${dn} 頁（${lab(t.r+1,t.c)}）`,PW/2,HEAD+areaH-12);
+   g.save();if(lf){g.translate(M+30,HEAD+areaH/2);g.rotate(-Math.PI/2);g.fillText(`◀ 接第 ${lf} 頁（${lab(t.r,t.c-1)}）`,0,0)}g.restore();g.save();if(rt){g.translate(M+areaW-24,HEAD+areaH/2);g.rotate(Math.PI/2);g.fillText(`接第 ${rt} 頁（${lab(t.r,t.c+1)}） ▶`,0,0)}g.restore()});
+  pdf.addPage('a3','l');pdf.addImage(cv.toDataURL('image/jpeg',.9),'JPEG',0,0,420,297);if(i%4===3)await new Promise(r=>setTimeout(r,0))}
+ pdf.save(expName('pdf').replace('.pdf','_分頁.pdf'));return tiles.length+1}
 $('gzIn').onclick=()=>GZ&&GZ.svg.transition().duration(200).call(GZ.zoom.scaleBy,1.4);$('gzOut').onclick=()=>GZ&&GZ.svg.transition().duration(200).call(GZ.zoom.scaleBy,1/1.4);
 $('gzFit').onclick=()=>gFit();$('gzFs').onclick=()=>gFs();document.addEventListener('fullscreenchange',()=>{const w=$('gbox').closest('.gwrap');if(!document.fullscreenElement&&w.classList.contains('gfsw'))gFs(false);else if(document.fullscreenElement&&GZ)setTimeout(()=>gFs(true),60)});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('gbox').classList.contains('fs'))gFs(false);
  if(e.key==='Delete'&&GDATA&&GDATA.del&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')&&$('gbox').offsetParent!==null){e.preventDefault();GDATA.del()}});
@@ -2214,11 +2289,13 @@ $('gLAll').onclick=()=>setLayers(true);
  q.onclick=e=>e.stopPropagation();q.onmousedown=e=>e.stopPropagation()}
 {const ui=()=>{const pro=DB.settings.ui!=='classic';document.documentElement.classList.toggle('pro',pro);$('btnUi').textContent=pro?'介面：專業':'介面：經典'};ui();$('btnUi').onclick=()=>{DB.settings.ui=DB.settings.ui==='classic'?'pro':'classic';save();ui();try{renderGraph()}catch(e){}}}
 $('gLNone').onclick=()=>setLayers(false);$('gRelayout').onclick=renderGraph;
-$('gSvg').onclick=()=>download(`${cur().ticker||'標的'}_關係圖.svg`,svgString(),'image/svg+xml');
-$('gPng').onclick=()=>{const s=svgString();const img=new Image();const W=$('gsvg').clientWidth||800,H=$('gsvg').clientHeight||600;
- img.onload=()=>{const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const x=cv.getContext('2d');x.scale(2,2);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(img,0,0);
-  cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`${cur().ticker||'標的'}_關係圖.png`;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)})};
- img.onerror=()=>msg('PNG 轉檔失敗，請改用下載 SVG。','err');img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s)};
+{const M=$('gExpMenu');$('gExpBtn').onclick=e=>{e.stopPropagation();const open=!M.classList.contains('open');M.classList.toggle('open',open);if(open&&!M.dataset.touched){let n=0;try{n=document.querySelectorAll('#gsvg .lnk line').length}catch(_){};$('expLbl').checked=n<=200}};
+ M.addEventListener('click',e=>e.stopPropagation());['expLbl','expGrpLine','expRange','expScale'].forEach(id=>$(id).addEventListener('change',()=>{M.dataset.touched=1}));document.addEventListener('click',()=>M.classList.remove('open'));
+ const run=async(btn,fn)=>{if(!expBusyOk())return;const t=btn.innerHTML;btn.disabled=true;btn.textContent='產生中…';try{await fn(expOpt())}catch(err){msg(err.message||String(err),'err')}finally{btn.disabled=false;btn.innerHTML=t}};
+ $('gPng').onclick=()=>run($('gPng'),async o=>{const {cv}=await exportCanvas(o);await new Promise(ok=>cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=expName('png');document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500);ok()}))});
+ $('gSvg').onclick=()=>run($('gSvg'),async o=>download(expName('svg'),exportSvg(o).str,'image/svg+xml'));
+ $('gPdf1').onclick=()=>run($('gPdf1'),exportPdf1);
+ $('gPdfTiles').onclick=()=>run($('gPdfTiles'),async o=>{const n=await exportTiles(o);if(n)toast(`已產生分頁 PDF，共 ${n} 頁`)})}
 $('gPrint').onclick=()=>{document.body.classList.add('printgraph');setTimeout(()=>{window.print();document.body.classList.remove('printgraph')},100)};
 if(window.ResizeObserver)new ResizeObserver(()=>scheduleGraph()).observe($('gbox'));
 
