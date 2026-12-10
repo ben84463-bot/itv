@@ -541,7 +541,7 @@ body.printgraph .gbox{background:#fff!important}
 
 <script>
 {
-const VERSION='v0.14.2', BUILT='2026-12-09';
+const VERSION='v0.14.3', BUILT='2026-12-10';
 document.getElementById('ver').textContent=VERSION+'｜'+BUILT;
 const COLS=[
  {k:'fact',t:'已確認事實',h:'有出處可查、可重現的內容'},
@@ -1825,6 +1825,17 @@ function buildGraph(){const c=cur();applyDirAddr(c);const N=new Map(),L=[];
  GV.forEach(([v,id])=>{let from='c:'+v.from;if(!N.has(from))from=tid;link(from,id,v.type==='fund'?'fund':v.type==='pname'?'pname':'addr2',v.type==='addr'?'同門牌':v.type==='fund'?'法人董監事':'同名')});
  // same address
  for(let i=0;i<ents.length;i++)for(let j=i+1;j<ents.length;j++){const a=ents[i].reg.addr,b=ents[j].reg.addr;if(a&&b&&bldg(a)===bldg(b))link(ents[i].id,ents[j].id,'addr',normAddr(a)===normAddr(b)?'同地址':'同門牌')}
+ // 同一家公司重複出現（例如以名稱登記的法人董監事／法人股東，正好就是標的公司或圖上已有的公司）：依公司全名合併成同一節點
+ {const nk=x=>normCo(String(x||'')).replace(/\s/g,'').replace(/台/g,'臺');const byName=new Map();
+  const put=(k,id)=>{k=nk(k);if(k&&!byName.has(k))byName.set(k,id)};put(c.target&&c.target.name,tid);put(c.fullName,tid);
+  [...N.values()].forEach(n=>{if(n.id.startsWith('c:')&&n.kind!=='person'){put(n.reg&&n.reg.name,n.id);put(n.label,n.id)}});
+  [...N.values()].forEach(n=>{if(n.kind==='person'||!(n.id.startsWith('n:')||n.id.startsWith('c:')))return;const t=byName.get(nk(n.reg&&n.reg.name||n.label));if(!t||t===n.id||!N.has(t))return;
+   if(n.id.startsWith('c:')&&t!==tid)return; // 不同統編只在其中一個是標的公司時才合併
+   const tn=N.get(t);n.cos.forEach(x=>{if(x!==t)tn.cos.add(x)});tn.roles=[...(tn.roles||[]),...(n.roles||[])];['hold','lreg','don','donClu','rpd','rpdRel','pcc','cobid'].forEach(k=>{if(n[k]&&!tn[k])tn[k]=n[k]});if(!tn.reg&&n.reg)tn.reg=n.reg;
+   L.forEach(l=>{if(l.source===n.id)l.source=t;if(l.target===n.id)l.target=t});N.delete(n.id);(tn.mergedIds=tn.mergedIds||[]).push(n.id)});
+  for(let i=L.length-1;i>=0;i--)if(L[i].source===L[i].target)L.splice(i,1);
+  const seenL=new Set();for(let i=L.length-1;i>=0;i--){const l=L[i];const k=l.source+'|'+l.target+'|'+l.type+'|'+(l.label||'');if(seenL.has(k))L.splice(i,1);else seenL.add(k)}
+  ents.forEach(e=>{if(!N.has(e.id))e.dead=true});for(let i=ents.length-1;i>=0;i--)if(ents[i].dead)ents.splice(i,1)}
  // 董監事同名：任職公司在不同縣市的，不當成同一人，依縣市拆成不同節點（使用者確認後可合併）
  {const PM=c.pmerge||{};const coCty=id=>{const x=N.get(id);return x&&x.reg?ctyOf(x.reg.addr):''};const tCty=coCty(tid)||ctyOf(c.target&&c.target.addr);
   [...N.values()].filter(n=>n.kind==='person'&&n.cos.size>=2&&!PM[n.label]&&!n.id.includes('@')).forEach(n=>{
