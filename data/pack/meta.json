@@ -1,11 +1,11 @@
 {
- "built": "2026-12-17T09:49:37+08:00",
+ "built": "2026-12-18T08:48:35+08:00",
  "source": "證交所、櫃買中心 OpenAPI（政府資料開放授權條款第1版）",
  "counts": {
-  "companies_上市": 1098,
+  "companies_上市": 1099,
   "companies_上櫃": 900,
   "companies_興櫃": 379,
-  "insiders_rows": 52317,
+  "insiders_rows": 52334,
   "holders_rows": 2097,
   "companies_with_legal_holders": 2190
  }
